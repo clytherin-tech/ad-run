@@ -418,8 +418,7 @@ function makeAtlas(){
   gun(11,52,'#22242a',false); gun(12,84,'#1d2126',true); gun(13,92,'#26221a',true); gun(14,80,'#33241c',false);
   // 15 blood / scorch decal
   var p15=cell(15); x.fillStyle='rgba(140,8,18,.85)'; x.beginPath(); x.arc(p15[0]+64,p15[1]+64,26,0,7); x.fill(); x.beginPath(); x.arc(p15[0]+40,p15[1]+46,13,0,7); x.arc(p15[0]+88,p15[1]+80,15,0,7); x.arc(p15[0]+80,p15[1]+38,8,0,7); x.fill();
-  // 16 medkit / ammo box
-  var p16=cell(16); x.fillStyle='rgba(34,197,94,.18)'; x.beginPath(); x.arc(p16[0]+64,p16[1]+64,42,0,7); x.fill(); x.strokeStyle='#22c55e'; x.lineWidth=3; x.beginPath(); x.arc(p16[0]+64,p16[1]+64,42,0,7); x.stroke(); x.fillStyle='#e8e8e8'; x.fillRect(p16[0]+34,p16[1]+34,60,60); x.fillStyle='#d21f2e'; x.fillRect(p16[0]+56,p16[1]+42,16,44); x.fillRect(p16[0]+42,p16[1]+56,44,16);
+  // 16 unused: health kits removed, health now regenerates over time
   // Furniture tiles 17-32 (top-down, drawn to fill their quad)
   function furn(idx, draw){ var p=cell(idx); x.save(); x.translate(p[0],p[1]); draw(); x.restore(); }
   function rr(x0,y0,w0,h0,fill,stroke){ x.fillStyle=fill; x.fillRect(x0,y0,w0,h0); if(stroke){ x.strokeStyle=stroke; x.lineWidth=4; x.strokeRect(x0+2,y0+2,w0-4,h0-4); } }
@@ -1006,6 +1005,11 @@ var cam={x:0,y:0}, camLead={x:0,y:0}, keys={}, mouse={x:0,y:0,down:false}, state
 var kills=0, streak=0, bestStreak=0, streakTimer=0, shotsFired=0, shotsHit=0, hurtT=0, muzzleT=0, shake=0, meleeT=0, lastBlamT=0;
 var roomsCleared=0, currentRoomIdx=-1, pausedFrom=null, pauseStart=0;
 var lives=3, respawnInvulnT=0;
+/* Health regeneration: after REGEN_DELAY seconds without taking damage,
+   health returns at REGEN_RATE points per second up to full (100).
+   Taking a hit resets the delay (see damagePlayer). There are no health
+   kit pickups anymore; weapon drops are unchanged. */
+var REGEN_DELAY=3, REGEN_RATE=5, timeSinceDamage=999;
 /* Building progression: building 1 bandits take 3 bullets (individual
    hits, any gun) to kill in every room, and each new building adds exactly
    1 bullet. Clearing a building advances to the next; losing all 3 lives
@@ -1065,7 +1069,7 @@ function newGame(){
   var al=document.getElementById('alertLayer'); if(al) al.innerHTML='';
   var ll=document.getElementById('lootLayer'); if(ll) ll.innerHTML='';
   var ip=document.getElementById('inventoryPanel'); if(ip) ip.classList.add('hidden');
-  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; aimDist=190; touchAimInit=false; syncTouchAim(); lockedEnemy=null; burstRemaining=0; burstNextTime=0; extraTapPointers={}; hideAllSticks(); if(rooms[0]) rooms[0].discovered=true;
+  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; timeSinceDamage=REGEN_DELAY; aimDist=190; touchAimInit=false; syncTouchAim(); lockedEnemy=null; burstRemaining=0; burstNextTime=0; extraTapPointers={}; hideAllSticks(); if(rooms[0]) rooms[0].discovered=true;
   var dropPlan=['m16',null,'spas',null,'m249',null,'m16','spas',null,'m249',null,'m16',null,'spas'];
   var di=0;
   rooms.forEach(function(r,idx){ if(idx===0) return; var diff=difficultyForRoom(idx); var n= idx<=2 ? 1 : (1+((Math.random()*2)|0)); if(idx>=rooms.length-2) n=2; r.hadEnemies=n>0;
@@ -1075,7 +1079,6 @@ function newGame(){
       var en={x:ex,y:ey,hp:hp,maxHp:hp,angle:Math.random()*6.28,r:20,state:'unaware',patrolA:Math.random()*6.28,think:Math.random()*300,lastShot:0,burst:0,lastBurst:0,speed:diff.speed+Math.random()*22,tex:Math.random()<0.5?6:7,drop:drop,flash:0,homeX:ex,homeY:ey,roomIdx:idx,dmg:diff.dmg,fireDelay:diff.fireDelay,spread:diff.spread,sight:diff.sight,cone:diff.cone,reaction:diff.reaction,suspicionDur:diff.suspicion,suspiciousT:0,seenTimer:0,raiseT:0,alertAge:0,shouted:false,loseT:0,searchT:0,lastSeenX:ex,lastSeenY:ey,investX:ex,investY:ey,markEl:null,markKind:''};
       enemies.push(en);
     }});
-  if(rooms[2]){ var mkx=rooms[2].cx*TS, mky=rooms[2].cy*TS; if(!pointInProp(mkx,mky,20)) pickups.push({x:mkx,y:mky,type:'medkit',tex:16,bob:Math.random()*6}); }
   cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0;
   state='playing'; setPlayingCursor(); document.getElementById('hud').classList.remove('hidden'); document.getElementById('pauseScreen').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('startScreen').classList.add('hidden');
   updateRoomBanner(true);
@@ -1257,7 +1260,7 @@ function findRoomSpawn(room){
 function respawnPlayer(deathRoom){
   var room=deathRoom||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(!room) return;
   room.discovered=true;
-  var sp=findRoomSpawn(room); player.x=sp.x; player.y=sp.y; player.hp=player.maxhp; player.lastShot=0; player.lastMelee=0;
+  var sp=findRoomSpawn(room); player.x=sp.x; player.y=sp.y; player.hp=player.maxhp; timeSinceDamage=REGEN_DELAY; player.lastShot=0; player.lastMelee=0;
   cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false; syncTouchAim();
   // Bandits in the death room reset to unaware at their posts; dead bandits stay dead and other rooms are untouched.
   enemies.forEach(function(e){ if(e.hp<=0||e.roomIdx!==room.idx) return; if(!collide(e.homeX,e.homeY,22)){ e.x=e.homeX; e.y=e.homeY; } e.state='unaware'; e.suspiciousT=0; e.seenTimer=0; e.raiseT=0; e.alertAge=0; e.shouted=false; e.loseT=0; e.searchT=0; e.burst=0; e.lastSeenX=e.x; e.lastSeenY=e.y; e.investX=e.x; e.investY=e.y; if(e.markEl){ e.markEl.style.display='none'; } e.markKind=''; });
@@ -1308,7 +1311,7 @@ var toastT=null; function toast(msg){ var t=$('pickupToast'); t.textContent=msg;
 function fmtTime(s){ var m=(s/60)|0, ss=(''+((s|0)%60)).padStart(2,'0'); return m+':'+ss; }
 
 /* ============ Combat ============ */
-function damagePlayer(dmg){ if(state!=='playing') return; if(respawnInvulnT>0) return; player.hp-=dmg; hurtT=1; shake=Math.min(10,shake+4); sfx('hurt'); var hv=$('hitVignette'); hv.classList.add('on'); setTimeout(function(){hv.classList.remove('on');},130);
+function damagePlayer(dmg){ if(state!=='playing') return; if(respawnInvulnT>0) return; player.hp-=dmg; timeSinceDamage=0; hurtT=1; shake=Math.min(10,shake+4); sfx('hurt'); var hv=$('hitVignette'); hv.classList.add('on'); setTimeout(function(){hv.classList.remove('on');},130);
   if(streak>0){ streak=0; }
   if(player.hp<=0){ var deathRoom=roomAt(player.x,player.y)||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; lives--; if(lives>0){ updateHUD(); respawnPlayer(deathRoom); return; } player.hp=0; lives=0; updateHUD(); endGame(false); return; } updateHUD(); }
 function killEnemy(e,byMelee){ if(lockedEnemy===e) lockedEnemy=null; if(e.markEl){ e.markEl.remove(); e.markEl=null; } if(e.labelEl){ e.labelEl.remove(); e.labelEl=null; } kills++; streak++; streakTimer=8; bestStreak=Math.max(bestStreak,streak); sfx('kill'); refreshRoomClears();
@@ -1318,7 +1321,6 @@ function killEnemy(e,byMelee){ if(lockedEnemy===e) lockedEnemy=null; if(e.markEl
   comic(e.sx||W/2, e.sy||H/2, comicWords[(Math.random()*comicWords.length)|0], Math.random()<0.5?'red':'');
   for(var i=0;i<12;i++) particles.push({x:e.x,y:e.y,vx:(Math.random()-0.5)*240,vy:(Math.random()-0.5)*240,life:0.35,max:0.35,size:2+Math.random()*3,col:[0.16,0.16,0.18,0.9]});
   if(e.drop) pickups.push({x:e.x,y:e.y,type:'weapon',key:e.drop,tex:WEAPONS[e.drop].tex,bob:0,rot:Math.random()*6.28});
-  else if(Math.random()<0.22) pickups.push({x:e.x,y:e.y,type:'medkit',tex:16,bob:0});
   if(enemies.every(function(en){return en.hp<=0;})) setTimeout(function(){ if(state==='playing') endGame(true); },700);
   updateHUD(); }
 function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); sfx(won?'win':'hurt');
@@ -1386,6 +1388,23 @@ function updateCamera(dt, mvx, mvy){
 /* ============ Update ============ */
 function update(dt,now){
   if(state!=='playing') return; elapsed=(now-startTime)/1000; respawnInvulnT=Math.max(0,respawnInvulnT-dt);
+  // Health regeneration: runs only in update(), which is gated on
+  // state==='playing', so it pauses while paused, dead or respawning.
+  // After REGEN_DELAY seconds with no damage, heal REGEN_RATE per second
+  // up to full. damagePlayer() resets timeSinceDamage to 0 on every hit.
+  if(player && player.hp>0){
+    timeSinceDamage+=dt;
+    if(player.hp<player.maxhp && timeSinceDamage>=REGEN_DELAY){
+      var regenBefore=player.hp;
+      player.hp=Math.min(player.maxhp, player.hp+REGEN_RATE*dt);
+      if(player.hp!==regenBefore){
+        var hpBarEl=$('hpbar'), hpTextEl=$('hpText');
+        if(hpBarEl){ hpBarEl.style.width=Math.max(0,player.hp/player.maxhp*100)+'%'; hpBarEl.style.background=player.hp<30?'#ff1e2d':player.hp<60?'#ff9f1a':'#e8e8e8'; }
+        if(hpTextEl && Math.ceil(player.hp)!==Math.ceil(regenBefore)) hpTextEl.textContent=Math.max(0,Math.ceil(player.hp));
+        if(player.hp>=player.maxhp) updateHUD();
+      }
+    }
+  }
   // Aim first: the character always turns to face the crosshair.
   var isTouch=(inputMode==='touch');
   if(isTouch){
@@ -1504,7 +1523,7 @@ function update(dt,now){
       if(dead){ if(solidAt(b.x,b.y)) for(var q=0;q<3;q++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*130,vy:(Math.random()-0.5)*130,life:0.18,max:0.18,size:2,col:[1,0.8,0.3,0.8]}); arr.splice(i,1); } } }
   stepBullets(bullets,false); stepBullets(ebullets,true);
   // pickups
-  for(var pi=pickups.length-1;pi>=0;pi--){ var pk=pickups[pi]; pk.bob+=dt*3; if(Math.hypot(pk.x-player.x,pk.y-player.y)<42){ if(pk.type==='weapon'){ giveWeapon(pk.key); pickups.splice(pi,1); } else if(pk.type==='medkit'&&player.hp<player.maxhp){ player.hp=Math.min(player.maxhp,player.hp+40); toast('Medkit +40 health'); sfx('pickup'); pickups.splice(pi,1); updateHUD(); } } }
+  for(var pi=pickups.length-1;pi>=0;pi--){ var pk=pickups[pi]; pk.bob+=dt*3; if(Math.hypot(pk.x-player.x,pk.y-player.y)<42){ if(pk.type==='weapon'){ giveWeapon(pk.key); pickups.splice(pi,1); } } }
   // particles
   for(var qi=particles.length-1;qi>=0;qi--){ var pt=particles[qi]; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vx*=0.88; pt.vy*=0.88; pt.life-=dt; if(pt.life<=0) particles.splice(qi,1); }
   for(var li=floatLights.length-1;li>=0;li--){ floatLights[li].life-=dt; if(floatLights[li].life<=0) floatLights.splice(li,1); }
@@ -1540,7 +1559,7 @@ function render(){
         for(var qy=0;qy<2;qy++) for(var qx=0;qx<2;qx++){ var chk=((tx*2+qx+ty*2+qy)%2===0)?0:1; quad(sx-TS/4+qx*TS/2, sy-TS/4+qy*TS/2, TS/2+1, TS/2+1, 0, chk); }
       } else quad(sx,sy,TS+1,TS+1,0,st); } }
   decals.forEach(function(d){ quad(SX(d.x),SY(d.y),72,72,d.rot,15,[1,1,1,0.85]); });
-  pickups.forEach(function(pk){ pk.sx=SX(pk.x); pk.sy=SY(pk.y); if(pk.type==='weapon'){ quad(pk.sx,pk.sy,66,66,pk.rot||0,pk.tex); } else { var bobY=Math.sin(pk.bob)*4; quad(pk.sx,pk.sy+bobY,62,62,0,pk.tex); } });
+  pickups.forEach(function(pk){ pk.sx=SX(pk.x); pk.sy=SY(pk.y); quad(pk.sx,pk.sy,66,66,pk.rot||0,pk.tex); });
   // Furniture reads as dark silhouettes on the checkered floor, like the ad.
   props.forEach(function(p){ quad(SX(p.x),SY(p.y),propW(p),propH(p),p.rot||0,p.tex,[0.34,0.35,0.4,1]); });
   // Doors: a wood slab on a hinge at one end of the doorway. Closed it fills
