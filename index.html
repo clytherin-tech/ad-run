@@ -727,6 +727,16 @@ function difficultyForRoom(idx){ var t=Math.max(0,idx); return { speed: 82 + t*7
    which are unchanged. */
 var BULLET_DMG=34;
 var SHOT_DMG=BULLET_DMG; /* legacy alias, same per-bullet value */
+/* Bullet lifetime: there is NO range limit on any gun. Bullets used to die
+   after 0.75s in mid air, which capped their travel at speed x 0.75
+   (pistol 660px, M16 735px, M249 712px, SPAS-12 615px), so a bandit
+   farther away than that could never be hit no matter how well you aimed,
+   and you had to walk right up to him. The world is 58 x 64 = 3712px
+   across (about 5250px corner to corner), so a 10 second life lets even
+   the slowest bullet (SPAS-12 at 820px/s = 8200px) cross the whole map.
+   In practice a bullet still ends the moment it hits a wall, a piece of
+   furniture cover, or a target, checked in stepBullets below. */
+var BULLET_LIFE=10;
 var WEAPONS={
   pistol:{name:'PISTOL', dmg:34, rate:180, tapCooldown:180, burstCount:1, burstInterval:55, auto:false, spread:0.022, pellets:1, speed:880, tex:11, kick:3, sound:'shot'},
   m16:{name:'M16', dmg:34, rate:300, tapCooldown:300, burstCount:3, burstInterval:55, auto:false, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
@@ -868,7 +878,7 @@ function fireOneRound(now){
   var target=(lockedEnemy&&lockedEnemy.hp>0)?lockedEnemy:null;
   if(target) aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
   var gx=player.x+Math.cos(aimAngle)*30, gy=player.y+Math.sin(aimAngle)*30;
-  for(var i=0;i<w.pellets;i++){ var ang=aimAngle+(Math.random()-0.5)*2*w.spread; if(target&&w.pellets===1) ang=aimAngle; bullets.push({x:gx,y:gy,vx:Math.cos(ang)*w.speed,vy:Math.sin(ang)*w.speed,life:0.75,dmg:w.dmg}); }
+  for(var i=0;i<w.pellets;i++){ var ang=aimAngle+(Math.random()-0.5)*2*w.spread; if(target&&w.pellets===1) ang=aimAngle; bullets.push({x:gx,y:gy,vx:Math.cos(ang)*w.speed,vy:Math.sin(ang)*w.speed,life:BULLET_LIFE,dmg:w.dmg}); }
   shotsFired+=w.pellets; sfx(w.sound);
   if(now-lastBlamT>480){ lastBlamT=now; comic((player.sx||W/2)+Math.cos(aimAngle)*76, (player.sy||H/2)+Math.sin(aimAngle)*76-16, 'BLAM!', 'blam'); }
   for(var p=0;p<4;p++) particles.push({x:gx,y:gy,vx:Math.cos(aimAngle)*(80+Math.random()*140)+(Math.random()-0.5)*90,vy:Math.sin(aimAngle)*(80+Math.random()*140)+(Math.random()-0.5)*90,life:0.14,max:0.14,size:3+Math.random()*3,col:[1,0.75,0.25,0.9]});
@@ -1105,14 +1115,24 @@ function update(dt,now){
       else if(useDist<want-44 && clearLook) moveEntity(e,-useDx/useDist*e.speed*0.55*dt,-useDy/useDist*e.speed*0.55*dt,e.r);
       // shooting only after the raise-the-gun beat, and only on a clear look, no reload pause: bursts keep coming on fireDelay
       if(clearLook && e.raiseT<=0 && dist<520){ if(now-e.lastShot>(e.fireDelay||800)+Math.random()*320){ e.lastShot=now; e.burst=2+((Math.random()*3)|0); }
-        if(e.burst>0&&now-(e.lastBurst||0)>125){ e.lastBurst=now; e.burst--; e.flash=1; var ang2=e.angle+(Math.random()-0.5)*2*(e.spread||0.2); ebullets.push({x:e.x+Math.cos(e.angle)*28,y:e.y+Math.sin(e.angle)*28,vx:Math.cos(ang2)*640,vy:Math.sin(ang2)*640,life:0.8,dmg:20}); /* flat 20 per hit, no random roll: 100 hp player goes down in exactly 5 hits */ sfx('eshot'); floatLights.push({x:e.sx||0,y:e.sy||0,i:0.4,life:0.06}); } }
+        if(e.burst>0&&now-(e.lastBurst||0)>125){ e.lastBurst=now; e.burst--; e.flash=1; var ang2=e.angle+(Math.random()-0.5)*2*(e.spread||0.2); ebullets.push({x:e.x+Math.cos(e.angle)*28,y:e.y+Math.sin(e.angle)*28,vx:Math.cos(ang2)*640,vy:Math.sin(ang2)*640,life:BULLET_LIFE,dmg:20}); /* flat 20 per hit, no random roll: 100 hp player goes down in exactly 5 hits */ sfx('eshot'); floatLights.push({x:e.sx||0,y:e.sy||0,i:0.4,life:0.06}); } }
     }
     });
   // bullets
-  function stepBullets(arr,isEnemy){ for(var i=arr.length-1;i>=0;i--){ var b=arr[i]; b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt; var dead=b.life<=0||solidAt(b.x,b.y);
-      if(!dead && pointInPropShape(b.x,b.y,false)) dead=true;
-      if(!dead&&isEnemy){ if(Math.hypot(b.x-player.x,b.y-player.y)<player.r+3){ damagePlayer(b.dmg); dead=true; } }
-      if(!dead&&!isEnemy){ for(var j=0;j<enemies.length;j++){ var e2=enemies[j]; if(e2.hp>0&&Math.hypot(b.x-e2.x,b.y-e2.y)<e2.r+3){ e2.hp-=b.dmg; if(e2.hp>0){ e2.state='alerted'; e2.raiseT=Math.min(e2.raiseT||0,0.12); e2.lastSeenX=player.x; e2.lastSeenY=player.y; e2.investX=player.x; e2.investY=player.y; if(e2.alertAge===undefined) e2.alertAge=0; } shotsHit++; sfx('hit'); for(var s=0;s<5;s++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*200,vy:(Math.random()-0.5)*200,life:0.22,max:0.22,size:2+Math.random()*3,col:[0.85,0.85,0.88,0.95]}); if(e2.hp<=0) killEnemy(e2); dead=true; break; } } }
+  function stepBullets(arr,isEnemy){ for(var i=arr.length-1;i>=0;i--){ var b=arr[i]; b.life-=dt; var dead=b.life<=0;
+      /* Move in substeps of at most 10px, checking walls, cover and targets
+         at every substep. A single full-frame step is up to 32px for the
+         M16, which could jump clean over a bandit or a thin cover edge on
+         its way across a long shot; substepping means a bullet that crosses
+         a target at ANY distance registers the hit. */
+      if(!dead){ var fdx=b.vx*dt, fdy=b.vy*dt; var fSteps=Math.max(1,Math.ceil(Math.max(Math.abs(fdx),Math.abs(fdy))/10)); var sdx=fdx/fSteps, sdy=fdy/fSteps;
+        for(var st=0;st<fSteps&&!dead;st++){ b.x+=sdx; b.y+=sdy;
+          if(solidAt(b.x,b.y)) dead=true;
+          else if(pointInPropShape(b.x,b.y,false)) dead=true;
+          else if(isEnemy){ if(Math.hypot(b.x-player.x,b.y-player.y)<player.r+3){ damagePlayer(b.dmg); dead=true; } }
+          else { for(var j=0;j<enemies.length;j++){ var e2=enemies[j]; if(e2.hp>0&&Math.hypot(b.x-e2.x,b.y-e2.y)<e2.r+3){ e2.hp-=b.dmg; if(e2.hp>0){ e2.state='alerted'; e2.raiseT=Math.min(e2.raiseT||0,0.12); e2.lastSeenX=player.x; e2.lastSeenY=player.y; e2.investX=player.x; e2.investY=player.y; if(e2.alertAge===undefined) e2.alertAge=0; } shotsHit++; sfx('hit'); for(var s=0;s<5;s++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*200,vy:(Math.random()-0.5)*200,life:0.22,max:0.22,size:2+Math.random()*3,col:[0.85,0.85,0.88,0.95]}); if(e2.hp<=0) killEnemy(e2); dead=true; break; } } }
+        }
+      }
       if(dead){ if(solidAt(b.x,b.y)) for(var q=0;q<3;q++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*130,vy:(Math.random()-0.5)*130,life:0.18,max:0.18,size:2,col:[1,0.8,0.3,0.8]}); arr.splice(i,1); } } }
   stepBullets(bullets,false); stepBullets(ebullets,true);
   // pickups
