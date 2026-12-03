@@ -68,12 +68,12 @@
   @keyframes comic{0%{opacity:0;scale:.4}25%{opacity:1;scale:1.25}100%{opacity:0;transform:translate(-50%,-90%) rotate(5deg);scale:1}}
   #hitVignette{position:absolute;inset:0;box-shadow:inset 0 0 90px 34px rgba(255,0,30,.0);transition:box-shadow .1s;pointer-events:none;z-index:4}
   #hitVignette.on{box-shadow:inset 0 0 90px 34px rgba(255,0,30,.55)}
-  /* Joysticks */
-  .stick{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);pointer-events:auto;touch-action:none;display:none;z-index:8}
+  /* Floating joysticks: appear at the touch point, hidden otherwise */
+  .stick{position:absolute;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);pointer-events:none;touch-action:none;display:none;z-index:8;transform:translate(-50%,-50%)}
+  .stick.active{display:block}
   .stick .knob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.4);transform:translate(-50%,-50%)}
-  #stickL{left:18px}#stickR{right:18px;border-color:rgba(255,43,58,.45)}
+  #stickR{border-color:rgba(255,43,58,.45)}
   #stickR .knob{background:rgba(255,43,58,.28)}
-  body.touch .stick{display:block}
   body.touch #hintPC{display:none}
   #btnRow{position:absolute;right:14px;bottom:calc(158px + env(safe-area-inset-bottom));display:none;flex-direction:column;gap:10px;pointer-events:auto;z-index:8}
   body.touch #btnRow{display:flex}
@@ -167,9 +167,8 @@
     #roomName{font-size:12px}
     #roomMeta{font-size:8px}
     #btnPause{top:calc(76px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));width:38px;height:38px;font-size:14px}
-    .stick{width:98px;height:98px;bottom:calc(12px + env(safe-area-inset-bottom))}
+    .stick{width:98px;height:98px}
     .stick .knob{width:44px;height:44px}
-    #stickL{left:calc(12px + env(safe-area-inset-left))} #stickR{right:calc(12px + env(safe-area-inset-right))}
     #btnRow{right:calc(10px + env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));gap:8px}
     .roundBtn{width:44px;height:44px;font-size:10px}
     #announce{top:26%}
@@ -188,11 +187,8 @@
      phone sizes and the compact phone landscape HUD above stay untouched.
      This block comes last so it also wins on a big tablet in short landscape. */
   @media (pointer:coarse) and (min-width:700px) and (min-height:600px){
-    .stick{width:196px;height:196px;bottom:calc(30px + env(safe-area-inset-bottom));border-width:2px}
-    .stick:before{content:"";position:absolute;inset:-34px;border-radius:50%}
+    .stick{width:196px;height:196px;border-width:2px}
     .stick .knob{width:84px;height:84px;border-width:2px}
-    #stickL{left:calc(28px + env(safe-area-inset-left))}
-    #stickR{right:calc(28px + env(safe-area-inset-right))}
     #btnRow{right:calc(30px + env(safe-area-inset-right));bottom:calc(248px + env(safe-area-inset-bottom));gap:14px}
     .roundBtn{width:74px;height:74px;font-size:13px;border-width:1.5px}
   }
@@ -212,7 +208,7 @@
     <div id="pickupToast">Picked up M16</div>
     <div id="roomBanner"><div class="pill"><div id="roomName">LOBBY</div><div id="roomMeta">Room 1 of 15 &middot; Threat 1</div></div></div>
     <button id="btnPause" aria-label="Pause game">| |</button>
-    <div id="hintPC">Mouse aims &nbsp;|&nbsp; WASD moves &nbsp;|&nbsp; Left click shoot &nbsp;|&nbsp; Right click melee &nbsp;|&nbsp; 1-4 weapons &nbsp;|&nbsp; Esc pause</div>
+    <div id="hintPC">Crosshair aims &nbsp;|&nbsp; WASD moves &nbsp;|&nbsp; Click to fire &nbsp;|&nbsp; Right click melee &nbsp;|&nbsp; 1-4 weapons &nbsp;|&nbsp; Esc pause</div>
   </div>
   <div id="alertLayer"></div>
   <div id="lootLayer"></div>
@@ -231,8 +227,8 @@
       <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon in landscape.</p>
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
       <div class="controls">
-        <div><b>PC - Twin stick</b>Mouse aims, WASD moves in screen directions. Left click or hold to fire, right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo.</div>
-        <div><b>Mobile - landscape</b>Rotate your phone sideways to play: the full HUD fits in landscape on phones. Right stick aims and fires, left stick moves in screen directions. MELEE button is a silent close attack, SWAP cycles only the weapons you own.</div>
+        <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over a bandit to lock on.</div>
+        <div><b>Mobile - landscape</b>Rotate your phone sideways to play. Touch anywhere on the left half to move: the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own.</div>
         <div><b>They have to see you</b>Bandits patrol unaware until you enter their sight cone with clear line of sight. A glimpse makes them suspicious (?), a clear look makes them alerted (!) with a beat before they fire. Break sight and they search your last spot, then settle. Come up behind one, outside his cone, and he never turns, light or no light: your flashlight only gives you away if he can actually see it, so you can walk right up to his back for a silent melee kill. Loud gunfire still carries.</div>
         <div><b>Shout rule + cover</b>An alerted bandit only wakes his room if he lives a few seconds and shouts. Drop him fast and the room stays quiet. Beds, tables, islands and counters block sight, movement and bullets. Esc pauses, cursor hides in play.</div>
         <div><b>3 lives + minimap</b>Lives are shown by your health. On a death with lives left you respawn at full health in that room and its live bandits reset to unaware. The minimap under the Killstreak counter is earned: rooms and hallways only appear once you have entered or seen them, and red enemy dots show only in discovered rooms, so a new room stays a surprise. The white dot is you.</div>
@@ -249,7 +245,7 @@
         <button class="cta secondary" id="btnRestartPause">NEW BUILDING</button>
       </div>
       <div class="controls">
-        <div><b>Move + fight</b>WASD or left stick moves in screen directions. Left click fires, right click (or MELEE on mobile) is silent melee. Keys 1-4 switch owned weapons, unlimited ammo, no reload.</div>
+        <div><b>Move + fight</b>WASD or the left half touch moves in screen directions. Each click or right-half tap fires (short bursts for M16 / M249), right click (or MELEE on mobile) is silent melee. Keys 1-4 switch owned weapons, unlimited ammo, no reload.</div>
         <div><b>Pause</b>Esc toggles pause on PC. On mobile use the round pause button at the top right. Cursor returns while paused.</div>
       </div>
     </div>
@@ -697,10 +693,10 @@ function difficultyForRoom(idx){ var t=Math.max(0,idx); return { hp: Math.round(
 
 /* ============ Game state ============ */
 var WEAPONS={
-  pistol:{name:'PISTOL', dmg:34, rate:270, auto:false, spread:0.022, pellets:1, speed:880, tex:11, kick:3, sound:'shot'},
-  m16:{name:'M16', dmg:26, rate:115, auto:true, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
-  m249:{name:'M249', dmg:21, rate:62, auto:true, spread:0.095, pellets:1, speed:950, tex:13, kick:1.6, sound:'auto'},
-  spas:{name:'SPAS-12', dmg:13, rate:780, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
+  pistol:{name:'PISTOL', dmg:34, rate:180, tapCooldown:180, burstCount:1, burstInterval:55, auto:false, spread:0.022, pellets:1, speed:880, tex:11, kick:3, sound:'shot'},
+  m16:{name:'M16', dmg:26, rate:300, tapCooldown:300, burstCount:3, burstInterval:55, auto:false, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
+  m249:{name:'M249', dmg:21, rate:420, tapCooldown:420, burstCount:5, burstInterval:55, auto:false, spread:0.095, pellets:1, speed:950, tex:13, kick:1.6, sound:'auto'},
+  spas:{name:'SPAS-12', dmg:13, rate:650, tapCooldown:650, burstCount:1, burstInterval:55, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
 };
 var WORDER=['pistol','m16','m249','spas'];
 var player, enemies=[], bullets=[], ebullets=[], pickups=[], particles=[], floatLights=[];
@@ -709,7 +705,8 @@ var kills=0, streak=0, bestStreak=0, streakTimer=0, shotsFired=0, shotsHit=0, hu
 var roomsCleared=0, currentRoomIdx=-1, pausedFrom=null, pauseStart=0;
 var lives=3, respawnInvulnT=0;
 function setPlayingCursor(){ if(state==='playing') document.body.classList.add('playing'); else document.body.classList.remove('playing'); }
-var joyL={active:false,id:null,dx:0,dy:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false};
+var joyL={active:false,id:null,dx:0,dy:0,ox:0,oy:0,startT:0,maxMove:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false,ox:0,oy:0,startT:0,maxMove:0,startX:0,startY:0};
+var aimDist=190, lockedEnemy=null, burstRemaining=0, burstNextTime=0, extraTapPointers={}, inputMode='mouse', lastTouchPointerT=0;
 
 function newGame(){
   genMap();
@@ -719,12 +716,12 @@ function newGame(){
   // contact with walls and props (no invisible gap) and lets the player slip
   // through any gap that visually fits the body (a 24px+ gap).
   player={x:(start.cx)*TS, y:(start.cy)*TS, hp:100, maxhp:100, angle:0, sx:0, sy:0, r:12, speed:265,
-    weapons:{pistol:true}, cur:'pistol', lastShot:0, lastMelee:0, walkPhase:0};
+    weapons:{pistol:true}, cur:'pistol', lastShot:0, lastMelee:0, lastBurstStart:0, walkPhase:0};
   enemies=[]; bullets=[]; ebullets=[]; pickups=[]; particles=[]; decals=[]; floatLights=[];
   var al=document.getElementById('alertLayer'); if(al) al.innerHTML='';
   var ll=document.getElementById('lootLayer'); if(ll) ll.innerHTML='';
   var ip=document.getElementById('inventoryPanel'); if(ip) ip.classList.add('hidden');
-  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; if(rooms[0]) rooms[0].discovered=true;
+  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; aimDist=190; lockedEnemy=null; burstRemaining=0; burstNextTime=0; extraTapPointers={}; hideAllSticks(); if(rooms[0]) rooms[0].discovered=true;
   var dropPlan=['m16',null,'spas',null,'m249',null,'m16','spas',null,'m249',null,'m16',null,'spas'];
   var di=0;
   rooms.forEach(function(r,idx){ if(idx===0) return; var diff=difficultyForRoom(idx); var n= idx<=2 ? 1 : (1+((Math.random()*2)|0)); if(idx>=rooms.length-2) n=2; r.hadEnemies=n>0;
@@ -750,7 +747,7 @@ function refreshRoomClears(){
   var cleared=0; rooms.forEach(function(r){ if(!r.hadEnemies) { return; } var alive=enemies.some(function(e){ return e.roomIdx===r.idx && e.hp>0; }); if(!alive){ if(!r.cleared){ r.cleared=true; } cleared++; } });
   if(cleared!==roomsCleared){ roomsCleared=cleared; var keep=currentRoomIdx; updateRoomBanner(true); currentRoomIdx=keep>=0?keep:currentRoomIdx; var metaEl=document.getElementById('roomMeta'); var room=rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(metaEl&&room) metaEl.textContent='Room '+(room.idx+1)+' of '+rooms.length+' \u00B7 Threat '+(room.idx+1)+' \u00B7 Cleared '+roomsCleared; }
 }
-function pauseGame(){ if(state!=='playing') return; state='paused'; setPlayingCursor(); pausedFrom='playing'; pauseStart=performance.now(); mouse.down=false; mouse.rightDown=false; if(joyR) joyR.firing=false; document.getElementById('pauseScreen').classList.remove('hidden'); updateRoomBanner(true); }
+function pauseGame(){ if(state!=='playing') return; state='paused'; setPlayingCursor(); pausedFrom='playing'; pauseStart=performance.now(); mouse.down=false; mouse.rightDown=false; if(joyR) joyR.firing=false; hideAllSticks(); document.getElementById('pauseScreen').classList.remove('hidden'); updateRoomBanner(true); }
 function resumeGame(){ if(state!=='paused') return; state='playing'; setPlayingCursor(); document.getElementById('pauseScreen').classList.add('hidden'); if(pauseStart) startTime+=performance.now()-pauseStart; pauseStart=0; lastT=performance.now(); }
 function togglePause(){ if(state==='playing') pauseGame(); else if(state==='paused') resumeGame(); }
 
@@ -769,22 +766,63 @@ function shoutAlert(source){
   comic(source.sx||W/2,(source.sy||H/2)-46,'HEY! OVER HERE!','red'); tone(340,0.14,0.18,'square',520); setTimeout(function(){tone(420,0.12,0.16,'square',620);},120);
   enemies.forEach(function(e){ if(e===source||e.hp<=0||e.roomIdx!==source.roomIdx) return; e.lastSeenX=player.x; e.lastSeenY=player.y; e.investX=player.x; e.investY=player.y; if(e.state==='unaware'||e.state==='searching'){ e.state='suspicious'; e.suspiciousT=Math.max(e.suspiciousT||0,1.2); e.seenTimer=e.reaction*0.55; } else if(e.state==='suspicious'){ e.seenTimer=Math.max(e.seenTimer,e.reaction*0.6); } });
 }
-function tryShoot(now){
+function getRawCrosshair(){
+  if(!player) return {x:W/2,y:H/2};
+  if(inputMode==='touch'){
+    var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2;
+    return {x:psx+Math.cos(player.angle)*aimDist, y:psy+Math.sin(player.angle)*aimDist};
+  }
+  return {x:mouse.x, y:mouse.y};
+}
+function getEnemyScreen(e){ return {x:e.x-cam.x+W/2, y:e.y-cam.y+H/2}; }
+function isLockedValid(e){ return !!(e && e.hp>0 && player && los(player.x,player.y,e.x,e.y)); }
+function updateLockOn(){
+  if(!player||state!=='playing'){ lockedEnemy=null; return; }
+  var raw=getRawCrosshair();
+  if(lockedEnemy){
+    if(!isLockedValid(lockedEnemy)){ lockedEnemy=null; }
+    else { var ls=getEnemyScreen(lockedEnemy); if(Math.hypot(raw.x-ls.x,raw.y-ls.y)>90) lockedEnemy=null; }
+  }
+  if(!lockedEnemy){
+    var best=null, bestD=46;
+    for(var i=0;i<enemies.length;i++){ var e=enemies[i]; if(e.hp<=0) continue; if(!los(player.x,player.y,e.x,e.y)) continue; var es=getEnemyScreen(e); var d=Math.hypot(raw.x-es.x,raw.y-es.y); if(d<=bestD){ bestD=d; best=e; } }
+    lockedEnemy=best;
+  }
+}
+function fireOneRound(now){
   var w=curW(); if(!hasWeapon(player.cur)) return;
-  if(now-player.lastShot < w.rate) return;
   player.lastShot=now; muzzleT=1; shake=Math.min(7,shake+w.kick*0.5);
-  var gx=player.x+Math.cos(player.angle)*30, gy=player.y+Math.sin(player.angle)*30;
-  for(var i=0;i<w.pellets;i++){ var ang=player.angle+(Math.random()-0.5)*2*w.spread; bullets.push({x:gx,y:gy,vx:Math.cos(ang)*w.speed,vy:Math.sin(ang)*w.speed,life:0.75,dmg:w.dmg}); }
+  var aimAngle=player.angle;
+  var target=(lockedEnemy&&isLockedValid(lockedEnemy))?lockedEnemy:null;
+  if(target) aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
+  var gx=player.x+Math.cos(aimAngle)*30, gy=player.y+Math.sin(aimAngle)*30;
+  for(var i=0;i<w.pellets;i++){ var ang=aimAngle+(Math.random()-0.5)*2*w.spread; if(target&&w.pellets===1) ang=aimAngle; bullets.push({x:gx,y:gy,vx:Math.cos(ang)*w.speed,vy:Math.sin(ang)*w.speed,life:0.75,dmg:w.dmg}); }
   shotsFired+=w.pellets; sfx(w.sound);
-  // The ad's signature sound word: a big slanted white BLAM! at the muzzle,
-  // throttled so automatic fire does not spam it.
-  if(now-lastBlamT>480){ lastBlamT=now; comic(player.sx+Math.cos(player.angle)*76, player.sy+Math.sin(player.angle)*76-16, 'BLAM!', 'blam'); }
-  for(var p=0;p<4;p++) particles.push({x:gx,y:gy,vx:Math.cos(player.angle)*(80+Math.random()*140)+(Math.random()-0.5)*90,vy:Math.sin(player.angle)*(80+Math.random()*140)+(Math.random()-0.5)*90,life:0.14,max:0.14,size:3+Math.random()*3,col:[1,0.75,0.25,0.9]});
-  floatLights.push({x:player.sx+Math.cos(player.angle)*46,y:player.sy+Math.sin(player.angle)*46,i:0.85,life:0.07});
-  // Gunfire is loud: it pulls suspicion from the same room and nearby rooms, even without sight
+  if(now-lastBlamT>480){ lastBlamT=now; comic((player.sx||W/2)+Math.cos(aimAngle)*76, (player.sy||H/2)+Math.sin(aimAngle)*76-16, 'BLAM!', 'blam'); }
+  for(var p=0;p<4;p++) particles.push({x:gx,y:gy,vx:Math.cos(aimAngle)*(80+Math.random()*140)+(Math.random()-0.5)*90,vy:Math.sin(aimAngle)*(80+Math.random()*140)+(Math.random()-0.5)*90,life:0.14,max:0.14,size:3+Math.random()*3,col:[1,0.75,0.25,0.9]});
+  floatLights.push({x:(player.sx||W/2)+Math.cos(aimAngle)*46,y:(player.sy||H/2)+Math.sin(aimAngle)*46,i:0.85,life:0.07});
   alertFromNoise(player.x,player.y,640,true);
   updateHUD();
 }
+function startFire(now){
+  if(state!=='playing'||!player) return;
+  if(burstRemaining>0) return;
+  var w=curW(); if(!hasWeapon(player.cur)) return;
+  var cd=w.tapCooldown||w.rate||200;
+  if(now-(player.lastBurstStart||0) < cd) return;
+  player.lastBurstStart=now;
+  burstRemaining=(w.burstCount||1);
+  fireOneRound(now); burstRemaining--;
+  if(burstRemaining>0) burstNextTime=now+(w.burstInterval||55);
+}
+function processBurst(now){
+  if(burstRemaining<=0) return;
+  if(now<burstNextTime) return;
+  var w=curW();
+  fireOneRound(now); burstRemaining--;
+  if(burstRemaining>0) burstNextTime=now+(w.burstInterval||55);
+}
+function tryShoot(now){ startFire(now); }
 function tryMelee(now){
   if(!player||state!=='playing') return; if(now-(player.lastMelee||0)<380) return; player.lastMelee=now; meleeT=1; shake=Math.min(6,shake+2);
   tone(110,0.09,0.22,'triangle',55); noiseBurst(0.07,500,0.18);
@@ -843,7 +881,7 @@ function respawnPlayer(deathRoom){
   var room=deathRoom||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(!room) return;
   room.discovered=true;
   var sp=findRoomSpawn(room); player.x=sp.x; player.y=sp.y; player.hp=player.maxhp; player.lastShot=0; player.lastMelee=0;
-  cam.x=player.x; cam.y=player.y; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; if(joyR) joyR.firing=false;
+  cam.x=player.x; cam.y=player.y; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false;
   // Bandits in the death room reset to unaware at their posts; dead bandits stay dead and other rooms are untouched.
   enemies.forEach(function(e){ if(e.hp<=0||e.roomIdx!==room.idx) return; if(!collide(e.homeX,e.homeY,22)){ e.x=e.homeX; e.y=e.homeY; } e.state='unaware'; e.suspiciousT=0; e.seenTimer=0; e.raiseT=0; e.alertAge=0; e.shouted=false; e.loseT=0; e.searchT=0; e.burst=0; e.lastSeenX=e.x; e.lastSeenY=e.y; e.investX=e.x; e.investY=e.y; if(e.markEl){ e.markEl.style.display='none'; } e.markKind=''; });
   currentRoomIdx=room.idx; updateRoomBanner(true); updateHUD();
@@ -895,7 +933,7 @@ function fmtTime(s){ var m=(s/60)|0, ss=(''+((s|0)%60)).padStart(2,'0'); return 
 function damagePlayer(dmg){ if(state!=='playing') return; if(respawnInvulnT>0) return; player.hp-=dmg; hurtT=1; shake=Math.min(10,shake+4); sfx('hurt'); var hv=$('hitVignette'); hv.classList.add('on'); setTimeout(function(){hv.classList.remove('on');},130);
   if(streak>0){ streak=0; }
   if(player.hp<=0){ var deathRoom=roomAt(player.x,player.y)||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; lives--; if(lives>0){ updateHUD(); respawnPlayer(deathRoom); return; } player.hp=0; lives=0; updateHUD(); endGame(false); return; } updateHUD(); }
-function killEnemy(e,byMelee){ if(e.markEl){ e.markEl.remove(); e.markEl=null; } if(e.labelEl){ e.labelEl.remove(); e.labelEl=null; } kills++; streak++; streakTimer=8; bestStreak=Math.max(bestStreak,streak); sfx('kill'); refreshRoomClears();
+function killEnemy(e,byMelee){ if(lockedEnemy===e) lockedEnemy=null; if(e.markEl){ e.markEl.remove(); e.markEl=null; } if(e.labelEl){ e.labelEl.remove(); e.labelEl=null; } kills++; streak++; streakTimer=8; bestStreak=Math.max(bestStreak,streak); sfx('kill'); refreshRoomClears();
   // No blood in the ad: the bandit just falls flat and the black silhouette
   // body stays on the floor (drawn from the dead-enemy pass in render()).
   announceKill(!!byMelee);
@@ -905,15 +943,17 @@ function killEnemy(e,byMelee){ if(e.markEl){ e.markEl.remove(); e.markEl=null; }
   else if(Math.random()<0.22) pickups.push({x:e.x,y:e.y,type:'medkit',tex:16,bob:0});
   if(enemies.every(function(en){return en.hp<=0;})) setTimeout(function(){ if(state==='playing') endGame(true); },700);
   updateHUD(); }
-function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=false; sfx(won?'win':'hurt'); $('endTitle').textContent=won?'BUILDING CLEARED':'YOU WENT DOWN'; $('endSub').textContent=won?'THE AD LIED. YOU DID IT ANYWAY.':'THE BANDITS KEEP THE BUILDING'; $('statKills').textContent=kills; $('statStreak').textContent=bestStreak; $('statTime').textContent=fmtTime(elapsed); $('statAcc').textContent=(shotsFired?Math.round(shotsHit/shotsFired*100):0)+'%'; $('endScreen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
+function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); sfx(won?'win':'hurt'); $('endTitle').textContent=won?'BUILDING CLEARED':'YOU WENT DOWN'; $('endSub').textContent=won?'THE AD LIED. YOU DID IT ANYWAY.':'THE BANDITS KEEP THE BUILDING'; $('statKills').textContent=kills; $('statStreak').textContent=bestStreak; $('statTime').textContent=fmtTime(elapsed); $('statAcc').textContent=(shotsFired?Math.round(shotsHit/shotsFired*100):0)+'%'; $('endScreen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 
 /* ============ Update ============ */
 function update(dt,now){
   if(state!=='playing') return; elapsed=(now-startTime)/1000; respawnInvulnT=Math.max(0,respawnInvulnT-dt);
-  // Aim first: the character always turns to face the aim direction.
-  var isTouch=document.body.classList.contains('touch');
-  if(joyR.active&&(Math.abs(joyR.dx)>0.18||Math.abs(joyR.dy)>0.18)){ player.angle=Math.atan2(joyR.dy,joyR.dx); }
-  else if(!isTouch){ var mdx=mouse.x-W/2, mdy=mouse.y-H/2; if(Math.hypot(mdx,mdy)>12) player.angle=Math.atan2(mdy,mdx); }
+  // Aim first: the character always turns to face the crosshair.
+  var isTouch=(inputMode==='touch');
+  if(joyR.active&&(Math.abs(joyR.dx)>0.12||Math.abs(joyR.dy)>0.12)){ player.angle=Math.atan2(joyR.dy,joyR.dx); var mag=Math.min(1,Math.hypot(joyR.dx,joyR.dy)); if(mag>0.12) aimDist=Math.max(70,Math.min(300,mag*300)); }
+  else if(!isTouch){ var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2; var mdx=mouse.x-psx, mdy=mouse.y-psy; if(Math.hypot(mdx,mdy)>12) player.angle=Math.atan2(mdy,mdx); }
+  updateLockOn();
+  processBurst(now);
   // Movement is screen relative (true twin stick): up always means up on the screen,
   // independent of aim, so you can run one way while shooting another.
   var mx=0, my=0;
@@ -923,9 +963,8 @@ function update(dt,now){
   var moving=ml>0.12;
   if(moving){ movePlayer(player,mx*player.speed*dt,my*player.speed*dt,player.r); player.walkPhase+=dt*11; }
   updateRoomBanner(false); refreshRoomClears(); markDiscoveredRooms();
-  // firing (aim already set above) - left mouse / right stick only; right mouse is melee
-  if(joyR.active&&(Math.abs(joyR.dx)>0.18||Math.abs(joyR.dy)>0.18)){ if(joyR.firing) tryShoot(now); }
-  else if(!isTouch){ if(mouse.down) tryShoot(now); }
+  // No hold-to-fire: firing happens only from a click (PC) or a tap (mobile)
+  // via startFire(); bursts already started are processed above.
   if(streakTimer>0){ streakTimer-=dt; if(streakTimer<=0&&streak>0){ streak=0; updateHUD(); } }
   hurtT=Math.max(0,hurtT-dt*2.2); muzzleT=Math.max(0,muzzleT-dt*14); meleeT=Math.max(0,meleeT-dt*5);
   // camera
@@ -1049,12 +1088,26 @@ function render(){
   // the aim point is the mouse; on touch it sits out along the aim stick.
   if(player&&(state==='playing'||state==='paused')){ var lx=player.x, ly=player.y, step=14, maxD=620, d=0, hx=lx, hy=ly; while(d<maxD){ hx=lx+Math.cos(player.angle)*d; hy=ly+Math.sin(player.angle)*d; if(solidAt(hx,hy)||pointInProp(hx,hy,0)) break; d+=step; }
     var segs=Math.max(1,Math.floor(d/22)); for(var si=0;si<segs;si++){ var mxp=lx+Math.cos(player.angle)*(si*22+40), myp=ly+Math.sin(player.angle)*(si*22+40); quad(SX(mxp),SY(myp),20,1.8,player.angle,0,[3.0,0.1,0.14,0.8]); }
+    var isLocked=(lockedEnemy&&lockedEnemy.hp>0);
     var chx, chy;
-    if(document.body.classList.contains('touch')){ var cd=Math.min(300, Math.max(120,d)); chx=player.sx+Math.cos(player.angle)*cd; chy=player.sy+Math.sin(player.angle)*cd; }
+    if(isLocked){ chx=lockedEnemy.sx; chy=lockedEnemy.sy; }
+    else if(inputMode==='touch'){ chx=player.sx+Math.cos(player.angle)*aimDist; chy=player.sy+Math.sin(player.angle)*aimDist; }
     else { chx=mouse.x; chy=mouse.y; }
-    var cw=[3.2,3.2,3.2,1];
-    quad(chx,chy,4,4,0,0,cw);
-    quad(chx-13,chy,10,2.4,0,0,cw); quad(chx+13,chy,10,2.4,0,0,cw); quad(chx,chy-13,2.4,10,0,0,cw); quad(chx,chy+13,2.4,10,0,0,cw); }
+    if(isLocked){
+      var rc=[3.4,0.15,0.2,1], R=26, L=11, T=2.6;
+      // corner brackets around the locked bandit
+      quad(chx-R+L/2,chy-R,L,T,0,0,rc); quad(chx-R,chy-R+L/2,T,L,0,0,rc);
+      quad(chx+R-L/2,chy-R,L,T,0,0,rc); quad(chx+R,chy-R+L/2,T,L,0,0,rc);
+      quad(chx-R+L/2,chy+R,L,T,0,0,rc); quad(chx-R,chy+R-L/2,T,L,0,0,rc);
+      quad(chx+R-L/2,chy+R,L,T,0,0,rc); quad(chx+R,chy+R-L/2,T,L,0,0,rc);
+      // tightened ticks
+      quad(chx,chy,3.5,3.5,0,0,rc);
+      quad(chx-9,chy,6,2.2,0,0,rc); quad(chx+9,chy,6,2.2,0,0,rc); quad(chx,chy-9,2.2,6,0,0,rc); quad(chx,chy+9,2.2,6,0,0,rc);
+    } else {
+      var cw=[3.2,3.2,3.2,1];
+      quad(chx,chy,4,4,0,0,cw);
+      quad(chx-13,chy,10,2.4,0,0,cw); quad(chx+13,chy,10,2.4,0,0,cw); quad(chx,chy-13,2.4,10,0,0,cw); quad(chx,chy+13,2.4,10,0,0,cw);
+    } }
   // player with walk bob
   if(player){ var bob=state==='playing'?Math.sin(player.walkPhase)*1.6:0; var pTint=(respawnInvulnT>0 && Math.floor(respawnInvulnT*8)%2===0)?[1.7,1.7,1.2,0.65]:[1,1,1,1]; quad(player.sx,player.sy+bob*0.2,58,58,player.angle,5,pTint);
     if(meleeT>0){ for(var mi=0;mi<3;mi++){ var ma=player.angle-0.6+mi*0.6; quad(player.sx+Math.cos(ma)*54,player.sy+Math.sin(ma)*54,26,7,ma,0,[2.0,2.0,2.0,0.75*meleeT]); } }
@@ -1089,22 +1142,84 @@ window.addEventListener('keydown',function(e){ keys[e.code]=true; if(['ArrowUp',
   if(e.code==='Numpad1') selectWeapon('pistol'); if(e.code==='Numpad2') selectWeapon('m16'); if(e.code==='Numpad3') selectWeapon('m249'); if(e.code==='Numpad4') selectWeapon('spas'); });
 window.addEventListener('keyup',function(e){ keys[e.code]=false; });
 canvas.addEventListener('mousemove',function(e){ mouse.x=e.clientX; mouse.y=e.clientY; });
-canvas.addEventListener('mousedown',function(e){ audio(); mouse.x=e.clientX; mouse.y=e.clientY; if(e.button===2){ e.preventDefault(); if(state==='playing') tryMelee(performance.now()); return; } if(e.button===0) mouse.down=true; });
+window.addEventListener('mousemove',function(e){ mouse.x=e.clientX; mouse.y=e.clientY; if(performance.now()-lastTouchPointerT>800) inputMode='mouse'; });
+canvas.addEventListener('mousedown',function(e){ if(performance.now()-lastTouchPointerT<800) return; inputMode='mouse'; audio(); mouse.x=e.clientX; mouse.y=e.clientY; if(e.button===2){ e.preventDefault(); if(state==='playing') tryMelee(performance.now()); return; } if(e.button===0){ mouse.down=true; if(state==='playing') startFire(performance.now()); } });
 window.addEventListener('mouseup',function(e){ if(e.button===0) mouse.down=false; });
 window.addEventListener('blur',function(){ mouse.down=false; keys={}; });
 canvas.addEventListener('contextmenu',function(e){ e.preventDefault(); });
 document.addEventListener('contextmenu',function(e){ if(state==='playing') e.preventDefault(); });
 
-/* ============ Input: touch joysticks ============ */
-function setupStick(el,joy){
-  var knob=el.querySelector('.knob');
-  function handle(e){ var r=el.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2; var dx=e.clientX-cx, dy=e.clientY-cy; var d=Math.hypot(dx,dy), max=Math.max(30, r.width*0.34); if(d>max){ dx=dx/d*max; dy=dy/d*max; } knob.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))'; joy.dx=dx/max; joy.dy=dy/max; joy.firing=(joy===joyR)&&(Math.hypot(joy.dx,joy.dy)>0.55); }
-  el.addEventListener('pointerdown',function(e){ audio(); joy.active=true; joy.id=e.pointerId; el.setPointerCapture(e.pointerId); handle(e); e.preventDefault(); });
-  el.addEventListener('pointermove',function(e){ if(joy.active&&e.pointerId===joy.id) handle(e); });
-  function end(e){ if(e.pointerId!==joy.id) return; joy.active=false; joy.dx=0; joy.dy=0; joy.firing=false; knob.style.transform='translate(-50%,-50%)'; }
-  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
+/* ============ Input: floating split-screen touch controls ============ */
+/* Left half = move, right half = aim. A stick appears at the touch point
+   and disappears on release. Buttons are excluded: a touch starting on
+   MELEE / SWAP / pause presses the button instead. */
+function stickMaxRadius(el){ var wpx=el?el.getBoundingClientRect().width:124; return Math.max(34, wpx*0.38); }
+function showStick(el,joy,x,y){
+  joy.active=true; joy.ox=x; joy.oy=y; joy.dx=0; joy.dy=0; joy.maxMove=0;
+  el.style.left=x+'px'; el.style.top=y+'px'; el.classList.add('active');
+  var knob=el.querySelector('.knob'); if(knob) knob.style.transform='translate(-50%,-50%)';
 }
-setupStick($('stickL'),joyL); setupStick($('stickR'),joyR);
+function hideStick(el,joy){
+  joy.active=false; joy.id=null; joy.dx=0; joy.dy=0; joy.firing=false;
+  el.classList.remove('active');
+  var knob=el.querySelector('.knob'); if(knob) knob.style.transform='translate(-50%,-50%)';
+}
+function hideAllSticks(){
+  var sl=$('stickL'), sr=$('stickR');
+  if(sl&&joyL) hideStick(sl,joyL);
+  if(sr&&joyR) hideStick(sr,joyR);
+  extraTapPointers={};
+}
+function moveStick(el,joy,x,y){
+  var dx=x-joy.ox, dy=y-joy.oy; var d=Math.hypot(dx,dy); joy.maxMove=Math.max(joy.maxMove||0,d);
+  var max=stickMaxRadius(el); var cdx=dx, cdy=dy; if(d>max){ cdx=dx/d*max; cdy=dy/d*max; }
+  var knob=el.querySelector('.knob'); if(knob) knob.style.transform='translate(calc(-50% + '+cdx+'px), calc(-50% + '+cdy+'px))';
+  joy.dx=cdx/max; joy.dy=cdy/max;
+}
+function isButtonTarget(e){
+  var t=e.target; if(!t) return false;
+  if(t.closest && (t.closest('button')||t.closest('.screen')||t.closest('#btnRow')||t.closest('#btnPause'))) return true;
+  return false;
+}
+window.addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse') return;
+  inputMode='touch'; lastTouchPointerT=performance.now();
+  document.body.classList.add('touch');
+  if(state!=='playing') return;
+  if(isButtonTarget(e)) return;
+  if(document.body.classList.contains('needs-rotate')) return;
+  audio();
+  var x=e.clientX, y=e.clientY, now=performance.now();
+  if(x < W/2){
+    if(!joyL.active){ joyL.id=e.pointerId; joyL.startT=now; showStick($('stickL'),joyL,x,y); }
+  } else {
+    if(!joyR.active){ joyR.id=e.pointerId; joyR.startT=now; joyR.startX=x; joyR.startY=y; showStick($('stickR'),joyR,x,y); }
+    else { extraTapPointers[e.pointerId]={startT:now,x:x,y:y,maxMove:0}; }
+  }
+  try{ e.preventDefault(); }catch(err){}
+},{passive:false});
+window.addEventListener('pointermove',function(e){
+  if(e.pointerType==='mouse') return;
+  if(extraTapPointers[e.pointerId]){ var et=extraTapPointers[e.pointerId]; et.maxMove=Math.max(et.maxMove,Math.hypot(e.clientX-et.x,e.clientY-et.y)); }
+  if(joyL.active&&e.pointerId===joyL.id) moveStick($('stickL'),joyL,e.clientX,e.clientY);
+  if(joyR.active&&e.pointerId===joyR.id) moveStick($('stickR'),joyR,e.clientX,e.clientY);
+});
+function floatingPointerEnd(e){
+  if(e.pointerType==='mouse') return;
+  var now=performance.now();
+  if(extraTapPointers[e.pointerId]){ var et2=extraTapPointers[e.pointerId]; delete extraTapPointers[e.pointerId]; var dur2=now-et2.startT; var dist2=Math.max(et2.maxMove,Math.hypot(e.clientX-et2.x,e.clientY-et2.y)); if(state==='playing'&&dur2<250&&dist2<12) startFire(now); return; }
+  if(joyL.active&&e.pointerId===joyL.id){ hideStick($('stickL'),joyL); return; }
+  if(joyR.active&&e.pointerId===joyR.id){
+    var dur=now-(joyR.startT||now); var dist=Math.max(joyR.maxMove||0,Math.hypot(e.clientX-(joyR.ox||e.clientX),e.clientY-(joyR.oy||e.clientY)));
+    var wasTap=(dur<250&&dist<12);
+    hideStick($('stickR'),joyR);
+    // Keep facing + crosshair: player.angle and aimDist are intentionally untouched on release.
+    if(wasTap&&state==='playing') startFire(now);
+    return;
+  }
+}
+window.addEventListener('pointerup',floatingPointerEnd);
+window.addEventListener('pointercancel',floatingPointerEnd);
 window.addEventListener('touchstart',function(){ document.body.classList.add('touch'); },{once:true,passive:true});
 if('ontouchstart' in window) document.body.classList.add('touch');
 var bm=$('btnMelee'); if(bm) bm.addEventListener('click',function(){ if(state==='playing') tryMelee(performance.now()); });
@@ -1133,7 +1248,7 @@ canvas.addEventListener('touchmove',function(e){ e.preventDefault(); },{passive:
 /* ============ Portrait phone = rotate prompt, landscape phone = compact HUD ============ */
 function isTouchDevice(){ return ('ontouchstart' in window) || (navigator.maxTouchPoints||0)>0; }
 function isPortraitPhone(){ return isTouchDevice() && window.innerWidth<window.innerHeight && Math.min(window.innerWidth,window.innerHeight)<=620; }
-function checkRotate(){ var need=isPortraitPhone() && (state==='playing'||state==='paused'); document.body.classList.toggle('needs-rotate',need); if(need){ mouse.down=false; if(joyR) joyR.firing=false; if(joyL){joyL.active=false;joyL.dx=0;joyL.dy=0;} if(joyR){joyR.active=false;joyR.dx=0;joyR.dy=0;} } }
+function checkRotate(){ var need=isPortraitPhone() && (state==='playing'||state==='paused'); document.body.classList.toggle('needs-rotate',need); if(need){ mouse.down=false; hideAllSticks(); } }
 window.addEventListener('resize',checkRotate);
 window.addEventListener('orientationchange',function(){ setTimeout(checkRotate,60); setTimeout(resize,60); });
 checkRotate();
