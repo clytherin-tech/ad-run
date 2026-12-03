@@ -621,7 +621,14 @@ function tryCloseDoorAtScreen(sx,sy){
   for(var i=0;i<doors.length;i++){ var d=doors[i]; if(!d.open) continue;
     var dx=w2sX(d.x)-sx, dy=w2sY(d.y)-sy; if(dx*dx+dy*dy>48*48) continue;
     if(Math.hypot(player.x-d.x,player.y-d.y)>210) continue;
-    closeDoor(d); return true; }
+    // Someone standing in the doorway (usually the player) means this
+    // click / tap is a shot, not a door close: closeDoor() refuses while
+    // the doorway is occupied, and this handler used to swallow the click
+    // anyway (it returned true whatever closeDoor did), which left a
+    // player standing in an open doorway unable to fire at all. Only
+    // consume the click when the door really closed.
+    if(doorBlockedByEntity(d)) continue;
+    if(closeDoor(d)) return true; }
   return false;
 }
 function updateDoors(dt){
