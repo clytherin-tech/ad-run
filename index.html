@@ -42,9 +42,7 @@
   #hpwrap{width:150px}
   #hpbarBg{height:9px;background:#17181c;border-radius:1px;overflow:hidden;margin-top:6px;border:1px solid rgba(255,255,255,.22)}
   #hpbar{height:100%;width:100%;background:#e8e8e8;transition:width .18s}
-  #streakBox{text-align:center;min-width:108px}
-  #streakNum{font-size:30px;font-style:italic;color:var(--red);text-shadow:2px 2px 0 #000;line-height:1}
-  #centerCol{display:flex;flex-direction:column;align-items:center;gap:6px}
+  #centerCol{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
   #minimapWrap{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:5px;line-height:0;box-shadow:0 4px 18px rgba(0,0,0,.55)}
   #minimapWrap:before,#minimapWrap:after{content:"";position:absolute;width:9px;height:9px;pointer-events:none;z-index:2}
   #minimapWrap:before{top:-1px;left:-1px;border-top:2px solid #fff;border-left:2px solid #fff}
@@ -146,8 +144,8 @@
   @media (prefers-reduced-motion:reduce){ #rotatePrompt .rpPhone{animation:none;transform:rotate(90deg)} }
   #rotatePrompt .rpTitle{font-size:30px;line-height:1;color:#fff;letter-spacing:.03em}
   #rotatePrompt .rpText{font-family:Arial,sans-serif;color:var(--muted);font-size:14px;line-height:1.55;margin-top:10px}
-  @media (max-width:560px){ .controls{grid-template-columns:1fr} #hpwrap{width:104px} .big{font-size:17px} #streakNum{font-size:23px} #streakBox{min-width:82px} #weaponBox{min-width:104px} #ammo{font-size:20px} .pill{padding:6px 8px} #btnPause{top:calc(78px + env(safe-area-inset-top))} #roomBanner{top:calc(78px + env(safe-area-inset-top))} #minimap{width:104px;height:76px} #minimapWrap{padding:4px} }
-  /* Phone landscape: short, wide screens. Compact single-row HUD so health/lives, bandits left, killstreak, minimap and weapon/ammo all fit across the top without overlap or cutoff, clear of the room banner, pause button and sticks. */
+  @media (max-width:560px){ .controls{grid-template-columns:1fr} #hpwrap{width:104px} .big{font-size:17px} #weaponBox{min-width:104px} #ammo{font-size:20px} .pill{padding:6px 8px} #btnPause{top:calc(78px + env(safe-area-inset-top))} #roomBanner{top:calc(78px + env(safe-area-inset-top))} #minimap{width:104px;height:76px} #minimapWrap{padding:4px} }
+  /* Phone landscape: short, wide screens. Compact single-row HUD so health/lives and bandits left sit at the left, the minimap sits centered at the top, and weapon/ammo sits at the right, all without overlap or cutoff, clear of the room banner, pause button and sticks. */
   @media (orientation:landscape) and (max-height:520px){
     .topbar{top:calc(6px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));gap:6px;flex-wrap:nowrap}
     .pill{padding:5px 8px;border-radius:2px}
@@ -155,9 +153,6 @@
     #hpwrap{width:124px;flex:0 1 124px}
     #hpbarBg{height:7px;margin-top:4px}
     #livesIcons{font-size:11px;letter-spacing:1px}
-    #centerCol{flex-direction:row;align-items:flex-start;gap:6px;flex:0 1 auto}
-    #streakBox{min-width:64px;padding:5px 6px}
-    #streakNum{font-size:19px}
     #minimapWrap{padding:3px;border-radius:2px}
     #minimap{width:96px;height:64px}
     #minimapLabel{display:none}
@@ -182,13 +177,13 @@
     .logo{font-size:clamp(28px,6vw,44px)}
   }
   @media (orientation:landscape) and (max-height:520px) and (max-width:640px){
-    #hpwrap{width:108px;flex-basis:108px} #weaponBox{width:112px;flex-basis:112px} #minimap{width:78px;height:54px} #streakBox{min-width:54px} #weaponSlots span:nth-child(n+3){display:none}
+    #hpwrap{width:108px;flex-basis:108px} #weaponBox{width:112px;flex-basis:112px} #minimap{width:78px;height:54px} #weaponSlots span:nth-child(n+3){display:none}
   }
   /* Phone portrait (approved mockup, Dec 3): phones in portrait are a real,
      supported layout. One slim row of small dark translucent panels at the
-     very top - health bar + lives hearts left, killstreak center, weapon
-     right - a small SQUARE minimap tucked just below the top right corner,
-     and a compact room / building line under the top row on the left (that
+     very top - health bar + lives hearts left, weapon right - with a small
+     SQUARE minimap centered at the top just below that row,
+     and a compact room / building line under the minimap on the left (that
      line carries the building number and bullets-to-kill). Everything else
      is pure gameplay, so the taller view shows more of the building above
      and below the player. Split touch controls are unchanged: left half
@@ -196,7 +191,7 @@
      + max-width:620px only, so tablets, desktop and every landscape layout
      keep the HUD exactly as it was. */
   @media (orientation:portrait) and (max-width:620px){
-    .topbar{top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));right:calc(6px + env(safe-area-inset-right));display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1.15fr);grid-template-rows:auto auto;gap:6px;align-items:start}
+    .topbar{top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));right:calc(6px + env(safe-area-inset-right));display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.15fr);grid-template-rows:auto auto;gap:6px;align-items:start}
     #centerCol{display:contents}
     .pill{padding:5px 7px;background:rgba(5,5,8,.82);box-shadow:0 2px 10px rgba(0,0,0,.45)}
     .pill:before,.pill:after{width:7px;height:7px}
@@ -206,22 +201,20 @@
     #hpwrap .label:first-child{margin-top:0 !important}
     #hpbarBg{height:7px;margin-top:4px}
     #livesIcons{font-size:11px;letter-spacing:1px}
-    #streakBox{grid-column:2;grid-row:1;min-width:0;text-align:center;padding:5px 8px}
-    #streakNum{font-size:20px}
-    #weaponBox{grid-column:3;grid-row:1;min-width:0;width:auto;text-align:right}
+    #weaponBox{grid-column:2;grid-row:1;min-width:0;width:auto;text-align:right}
     #weaponName{font-size:13px;white-space:nowrap;overflow:hidden}
     #ammo{font-size:15px;line-height:1.15}
     #ammo span{font-size:9px}
     #weaponSlots{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px;justify-content:stretch}
     #weaponSlots span{font-size:7px;padding:2px 3px 2px 4px;white-space:nowrap;overflow:hidden}
-    #minimapWrap{grid-column:3;grid-row:2;justify-self:end;padding:3px;background:rgba(5,5,8,.82);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+    #minimapWrap{grid-column:1/-1;grid-row:2;justify-self:center;padding:3px;background:rgba(5,5,8,.82);box-shadow:0 2px 10px rgba(0,0,0,.45)}
     #minimap{width:86px;height:86px}
     #minimapLabel{display:none}
-    #roomBanner{top:calc(86px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));max-width:calc(100vw - 118px)}
+    #roomBanner{top:calc(192px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));max-width:calc(100vw - 60px)}
     #roomBanner .pill{padding:4px 7px}
     #roomName{font-size:11px}
     #roomMeta{font-size:7.5px;letter-spacing:.07em;line-height:1.5;margin-top:1px}
-    #btnPause{top:calc(184px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));width:36px;height:36px;font-size:13px}
+    #btnPause{top:calc(192px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));width:36px;height:36px;font-size:13px}
     #btnRow{right:calc(8px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));gap:8px}
     .roundBtn{width:48px;height:48px;font-size:10px}
     #announce{top:29%}
@@ -230,8 +223,8 @@
   }
   @media (orientation:portrait) and (max-width:380px){
     #minimap{width:74px;height:74px}
-    #roomBanner{max-width:calc(100vw - 104px)}
-    #btnPause{top:calc(172px + env(safe-area-inset-top))}
+    #roomBanner{top:calc(178px + env(safe-area-inset-top));max-width:calc(100vw - 60px)}
+    #btnPause{top:calc(178px + env(safe-area-inset-top))}
   }
   /* Tablet touch controls: on larger touch screens (tablets, not phones) both
      thumb sticks get much bigger visible circles and knobs, an invisible
@@ -255,7 +248,7 @@
   <div id="hud" class="hidden">
     <div class="topbar">
       <div class="pill" id="hpwrap"><div class="label">Health <span id="hpText" style="float:right;color:#fff">100</span></div><div id="hpbarBg"><div id="hpbar"></div></div><div class="label" style="margin-top:6px">Lives <span id="livesIcons" aria-label="3 lives remaining"></span></div><div class="label" style="margin-top:6px">Bandits left: <span id="leftNum" style="color:#fff">0</span></div></div>
-      <div id="centerCol"><div class="pill" id="streakBox"><div class="label">Killstreak</div><div id="streakNum">0</div></div><div id="minimapWrap"><canvas id="minimap" width="300" height="216" aria-label="Minimap of discovered rooms and hallways"></canvas><div id="minimapLabel">Map - explored rooms + halls</div></div></div>
+      <div id="centerCol"><div id="minimapWrap"><canvas id="minimap" width="300" height="216" aria-label="Minimap of discovered rooms and hallways"></canvas><div id="minimapLabel">Map - explored rooms + halls</div></div></div>
       <div class="pill" id="weaponBox"><div class="label" id="weaponName">PISTOL</div><div id="ammo">&infin; <span>UNLIMITED</span></div><div id="weaponSlots"><span data-w="pistol" class="owned cur">1 PISTOL</span><span data-w="m16">2 M16</span><span data-w="m249">3 M249</span><span data-w="spas">4 SPAS</span></div></div>
     </div>
     <div id="announce"><div class="a1" id="ann1">KILLED BANDIT</div><div class="a2" id="ann2">1 KILLSTREAK</div></div>
@@ -283,10 +276,10 @@
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
       <div class="controls">
         <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over or near a bandit to lock on: the red brackets hold him, your laser and shots track him, and the lock breaks if he ducks behind real cover or you aim well away.</div>
-        <div><b>Mobile - portrait on phone, landscape on tablet</b>On a phone, play in portrait: one slim HUD row sits at the very top and the small square minimap tucks under the top right corner, so you can see further above and below you. On a tablet, play in landscape. Either way the screen stays split: touch anywhere on the left half to move, the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
+        <div><b>Mobile - portrait on phone, landscape on tablet</b>On a phone, play in portrait: one slim HUD row sits at the very top and the small square minimap sits centered just below it, so you can see further above and below you. On a tablet, play in landscape. Either way the screen stays split: touch anywhere on the left half to move, the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
         <div><b>They have to see you</b>Bandits patrol unaware until you enter their sight cone with clear line of sight. A glimpse makes them suspicious (?), a clear look makes them alerted (!) with a beat before they fire. Break sight and they search your last spot, then settle. Come up behind one, outside his cone, and he never turns, light or no light: your flashlight only gives you away if he can actually see it, so you can walk right up to his back for a silent melee kill. Loud gunfire still carries.</div>
         <div><b>Shout rule + cover</b>An alerted bandit only wakes his room if he lives a few seconds and shouts. Drop him fast and the room stays quiet. Beds, tables, islands and counters block sight, movement and bullets. Esc pauses, cursor hides in play.</div>
-        <div><b>3 lives + minimap</b>Lives are shown by your health. On a death with lives left you respawn at full health in that room and its live bandits reset to unaware. The minimap under the Killstreak counter is earned: rooms and hallways only appear once you have entered or seen them, and red enemy dots show only in discovered rooms, so a new room stays a surprise. The white dot is you.</div>
+        <div><b>3 lives + minimap</b>Lives are shown by your health. On a death with lives left you respawn at full health in that room and its live bandits reset to unaware. The minimap at the top center of the screen is earned: rooms and hallways only appear once you have entered or seen them, and red enemy dots show only in discovered rooms, so a new room stays a surprise. The white dot is you.</div>
       </div>
     </div>
   </div>
@@ -1188,7 +1181,7 @@ function selectWeapon(k){ if(player&&player.weapons[k]){ player.cur=k; updateHUD
 
 /* ============ HUD / announcements ============ */
 function $(id){return document.getElementById(id);}
-function updateHUD(){ if(!player) return; var w=curW(); $('hpText').textContent=Math.max(0,Math.ceil(player.hp)); $('hpbar').style.width=Math.max(0,player.hp/player.maxhp*100)+'%'; $('hpbar').style.background=player.hp<30?'#ff1e2d':player.hp<60?'#ff9f1a':'#e8e8e8'; $('weaponName').textContent=w.name; $('ammo').innerHTML='&infin; <span>UNLIMITED</span>'; $('leftNum').textContent=enemies.filter(function(e){return e.hp>0;}).length; $('streakNum').textContent=streak; var li=$('livesIcons'); if(li){ var lh=''; for(var li2=0;li2<3;li2++){ lh+= li2<lives ? '\u2665' : '<span class="lost">\u2665</span>'; } li.innerHTML=lh; li.setAttribute('aria-label', Math.max(0,lives)+' lives remaining'); } var slots=document.querySelectorAll('#weaponSlots span'); slots.forEach(function(sp){ var k=sp.getAttribute('data-w'); sp.classList.toggle('owned',!!player.weapons[k]); sp.classList.toggle('cur',player.cur===k); }); }
+function updateHUD(){ if(!player) return; var w=curW(); $('hpText').textContent=Math.max(0,Math.ceil(player.hp)); $('hpbar').style.width=Math.max(0,player.hp/player.maxhp*100)+'%'; $('hpbar').style.background=player.hp<30?'#ff1e2d':player.hp<60?'#ff9f1a':'#e8e8e8'; $('weaponName').textContent=w.name; $('ammo').innerHTML='&infin; <span>UNLIMITED</span>'; $('leftNum').textContent=enemies.filter(function(e){return e.hp>0;}).length; var li=$('livesIcons'); if(li){ var lh=''; for(var li2=0;li2<3;li2++){ lh+= li2<lives ? '\u2665' : '<span class="lost">\u2665</span>'; } li.innerHTML=lh; li.setAttribute('aria-label', Math.max(0,lives)+' lives remaining'); } var slots=document.querySelectorAll('#weaponSlots span'); slots.forEach(function(sp){ var k=sp.getAttribute('data-w'); sp.classList.toggle('owned',!!player.weapons[k]); sp.classList.toggle('cur',player.cur===k); }); }
 function markDiscoveredRooms(){
   if(!player||!rooms.length) return;
   var cur=roomAt(player.x,player.y); if(cur) cur.discovered=true;
