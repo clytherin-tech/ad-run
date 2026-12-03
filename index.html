@@ -227,7 +227,7 @@
       <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon in landscape.</p>
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
       <div class="controls">
-        <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over a bandit to lock on.</div>
+        <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over or near a bandit to lock on: the red brackets hold him, your laser and shots track him, and the lock breaks if he ducks behind real cover or you aim well away.</div>
         <div><b>Mobile - landscape</b>Rotate your phone sideways to play. Touch anywhere on the left half to move: the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own.</div>
         <div><b>They have to see you</b>Bandits patrol unaware until you enter their sight cone with clear line of sight. A glimpse makes them suspicious (?), a clear look makes them alerted (!) with a beat before they fire. Break sight and they search your last spot, then settle. Come up behind one, outside his cone, and he never turns, light or no light: your flashlight only gives you away if he can actually see it, so you can walk right up to his back for a silent melee kill. Loud gunfire still carries.</div>
         <div><b>Shout rule + cover</b>An alerted bandit only wakes his room if he lives a few seconds and shouts. Drop him fast and the room stays quiet. Beds, tables, islands and counters block sight, movement and bullets. Esc pauses, cursor hides in play.</div>
@@ -687,7 +687,23 @@ function movePlayer(e,dx,dy,rad){
   }
   axis(dx,0); axis(0,dy);
 }
-function los(x0,y0,x1,y1){ var dist=Math.hypot(x1-x0,y1-y0), steps=Math.ceil(dist/14); for(var i=1;i<steps;i++){ var t=i/steps; var px=x0+(x1-x0)*t, py=y0+(y1-y0)*t; if(solidAt(px,py)) return false; var p=pointInProp(px,py,0); if(p&&p.tall) return false; } return true; }
+/* True if a world point is inside a prop's DRAWN shape (the PROP_COL inset
+   rectangle or circle), not its full placement rectangle. Sight lines,
+   bullets and the laser must all use the drawn shape: the full rectangle
+   includes invisible padding around the art, which blocked lock-on and
+   shots on bandits standing visibly in the open beside furniture. */
+function propShapeContains(p,wx,wy){
+  var spec=PROP_COL[p.tex];
+  if(spec&&spec.s==='c'){ var cr=spec.rf*propW(p); var dx=wx-p.x, dy=wy-p.y; return dx*dx+dy*dy < cr*cr; }
+  var hw=spec? propW(p)*(0.5-spec.ix) : propW(p)/2;
+  var hh=spec? propH(p)*(0.5-spec.iy) : propH(p)/2;
+  return Math.abs(wx-p.x)<hw && Math.abs(wy-p.y)<hh;
+}
+function pointInPropShape(wx,wy,onlyTall){
+  for(var i=0;i<props.length;i++){ var p=props[i]; if(onlyTall&&!p.tall) continue; if(propShapeContains(p,wx,wy)) return p; }
+  return null;
+}
+function los(x0,y0,x1,y1){ var dist=Math.hypot(x1-x0,y1-y0), steps=Math.ceil(dist/14); for(var i=1;i<steps;i++){ var t=i/steps; var px=x0+(x1-x0)*t, py=y0+(y1-y0)*t; if(solidAt(px,py)) return false; if(pointInPropShape(px,py,true)) return false; } return true; }
 function angDiffAbs(a,b){ var d=(a-b)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2; return Math.abs(d); }
 function difficultyForRoom(idx){ var t=Math.max(0,idx); return { hp: Math.round(26 + t*6 + t*t*0.55), speed: 82 + t*7, dmg: 4.2 + t*0.75, fireDelay: Math.max(480, 1120 - t*58), spread: Math.max(0.12, 0.32 - t*0.018), burstPause: Math.max(430, 820 - t*38), sight: Math.min(430, 235 + t*17), cone: Math.min(1.22, 0.88 + t*0.028), reaction: Math.max(0.32, 1.05 - t*0.065), suspicion: Math.max(0.85, 2.5 - t*0.14), raiseTime: Math.max(0.28, 0.62 - t*0.03), loseAfter: Math.max(1.7, 3.0 - t*0.1) }; }
 
@@ -696,7 +712,7 @@ var WEAPONS={
   pistol:{name:'PISTOL', dmg:34, rate:180, tapCooldown:180, burstCount:1, burstInterval:55, auto:false, spread:0.022, pellets:1, speed:880, tex:11, kick:3, sound:'shot'},
   m16:{name:'M16', dmg:26, rate:300, tapCooldown:300, burstCount:3, burstInterval:55, auto:false, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
   m249:{name:'M249', dmg:21, rate:420, tapCooldown:420, burstCount:5, burstInterval:55, auto:false, spread:0.095, pellets:1, speed:950, tex:13, kick:1.6, sound:'auto'},
-  spas:{name:'SPAS-12', dmg:13, rate:650, tapCooldown:650, burstCount:1, burstInterval:55, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
+  spas:{name:'SPAS-12', dmg:13, rate:320, tapCooldown:320, burstCount:1, burstInterval:55, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
 };
 var WORDER=['pistol','m16','m249','spas'];
 var player, enemies=[], bullets=[], ebullets=[], pickups=[], particles=[], floatLights=[];
@@ -706,7 +722,7 @@ var roomsCleared=0, currentRoomIdx=-1, pausedFrom=null, pauseStart=0;
 var lives=3, respawnInvulnT=0;
 function setPlayingCursor(){ if(state==='playing') document.body.classList.add('playing'); else document.body.classList.remove('playing'); }
 var joyL={active:false,id:null,dx:0,dy:0,ox:0,oy:0,startT:0,maxMove:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false,ox:0,oy:0,startT:0,maxMove:0,startX:0,startY:0};
-var aimDist=190, lockedEnemy=null, burstRemaining=0, burstNextTime=0, extraTapPointers={}, inputMode='mouse', lastTouchPointerT=0;
+var aimDist=190, lockedEnemy=null, lockedLostT=0, burstRemaining=0, burstNextTime=0, extraTapPointers={}, inputMode='mouse', lastTouchPointerT=0;
 
 function newGame(){
   genMap();
@@ -776,24 +792,46 @@ function getRawCrosshair(){
 }
 function getEnemyScreen(e){ return {x:e.x-cam.x+W/2, y:e.y-cam.y+H/2}; }
 function isLockedValid(e){ return !!(e && e.hp>0 && player && los(player.x,player.y,e.x,e.y)); }
-function updateLockOn(){
-  if(!player||state!=='playing'){ lockedEnemy=null; return; }
+/* Lock-on tuning: the grab radius covers the bandit's sprite plus a margin
+   ("over or close to"), the hold radius is much wider so camera drift while
+   strafing and the bandit's own movement do not shake the lock loose, and a
+   brief line-of-sight grace absorbs single-frame flicker when a bandit
+   strafes past a furniture edge. The lock still breaks on death, on real
+   cover (sight blocked past the grace), or on aiming well away. */
+var LOCK_ACQUIRE=82, LOCK_BREAK=155, LOCK_LOS_GRACE=0.35;
+function updateLockOn(dt){
+  if(!player||state!=='playing'){ lockedEnemy=null; lockedLostT=0; return; }
   var raw=getRawCrosshair();
   if(lockedEnemy){
-    if(!isLockedValid(lockedEnemy)){ lockedEnemy=null; }
-    else { var ls=getEnemyScreen(lockedEnemy); if(Math.hypot(raw.x-ls.x,raw.y-ls.y)>90) lockedEnemy=null; }
+    if(lockedEnemy.hp<=0){ lockedEnemy=null; lockedLostT=0; }
+    else {
+      var ls=getEnemyScreen(lockedEnemy);
+      if(Math.hypot(raw.x-ls.x,raw.y-ls.y)>LOCK_BREAK){ lockedEnemy=null; lockedLostT=0; }
+      else if(los(player.x,player.y,lockedEnemy.x,lockedEnemy.y)){ lockedLostT=0; }
+      else { lockedLostT+=(dt||0); if(lockedLostT>LOCK_LOS_GRACE){ lockedEnemy=null; lockedLostT=0; } }
+    }
   }
   if(!lockedEnemy){
-    var best=null, bestD=46;
+    var best=null, bestD=LOCK_ACQUIRE;
     for(var i=0;i<enemies.length;i++){ var e=enemies[i]; if(e.hp<=0) continue; if(!los(player.x,player.y,e.x,e.y)) continue; var es=getEnemyScreen(e); var d=Math.hypot(raw.x-es.x,raw.y-es.y); if(d<=bestD){ bestD=d; best=e; } }
-    lockedEnemy=best;
+    lockedEnemy=best; lockedLostT=0;
+  }
+  // While locked, steer the facing (and with it the laser, the flashlight
+  // cone and every shot) onto the bandit, so the lock is visible in play and
+  // not just a pair of brackets. The break test above runs on the un-steered
+  // aim first each frame, so pushing the aim well away still drops the lock.
+  if(lockedEnemy){
+    player.angle=Math.atan2(lockedEnemy.y-player.y,lockedEnemy.x-player.x);
+    if(inputMode==='touch') aimDist=Math.max(70,Math.min(320,Math.hypot(lockedEnemy.x-player.x,lockedEnemy.y-player.y)));
   }
 }
 function fireOneRound(now){
   var w=curW(); if(!hasWeapon(player.cur)) return;
   player.lastShot=now; muzzleT=1; shake=Math.min(7,shake+w.kick*0.5);
   var aimAngle=player.angle;
-  var target=(lockedEnemy&&isLockedValid(lockedEnemy))?lockedEnemy:null;
+  // A live lock aims the round at the bandit; real cover still stops the
+  // bullet itself in stepBullets, so the lock never shoots through furniture.
+  var target=(lockedEnemy&&lockedEnemy.hp>0)?lockedEnemy:null;
   if(target) aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
   var gx=player.x+Math.cos(aimAngle)*30, gy=player.y+Math.sin(aimAngle)*30;
   for(var i=0;i<w.pellets;i++){ var ang=aimAngle+(Math.random()-0.5)*2*w.spread; if(target&&w.pellets===1) ang=aimAngle; bullets.push({x:gx,y:gy,vx:Math.cos(ang)*w.speed,vy:Math.sin(ang)*w.speed,life:0.75,dmg:w.dmg}); }
@@ -952,7 +990,7 @@ function update(dt,now){
   var isTouch=(inputMode==='touch');
   if(joyR.active&&(Math.abs(joyR.dx)>0.12||Math.abs(joyR.dy)>0.12)){ player.angle=Math.atan2(joyR.dy,joyR.dx); var mag=Math.min(1,Math.hypot(joyR.dx,joyR.dy)); if(mag>0.12) aimDist=Math.max(70,Math.min(300,mag*300)); }
   else if(!isTouch){ var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2; var mdx=mouse.x-psx, mdy=mouse.y-psy; if(Math.hypot(mdx,mdy)>12) player.angle=Math.atan2(mdy,mdx); }
-  updateLockOn();
+  updateLockOn(dt);
   processBurst(now);
   // Movement is screen relative (true twin stick): up always means up on the screen,
   // independent of aim, so you can run one way while shooting another.
@@ -1030,7 +1068,7 @@ function update(dt,now){
     });
   // bullets
   function stepBullets(arr,isEnemy){ for(var i=arr.length-1;i>=0;i--){ var b=arr[i]; b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt; var dead=b.life<=0||solidAt(b.x,b.y);
-      if(!dead && pointInProp(b.x,b.y,0)) dead=true;
+      if(!dead && pointInPropShape(b.x,b.y,false)) dead=true;
       if(!dead&&isEnemy){ if(Math.hypot(b.x-player.x,b.y-player.y)<player.r+3){ damagePlayer(b.dmg); dead=true; } }
       if(!dead&&!isEnemy){ for(var j=0;j<enemies.length;j++){ var e2=enemies[j]; if(e2.hp>0&&Math.hypot(b.x-e2.x,b.y-e2.y)<e2.r+3){ e2.hp-=b.dmg; if(e2.hp>0){ e2.state='alerted'; e2.raiseT=Math.min(e2.raiseT||0,0.12); e2.lastSeenX=player.x; e2.lastSeenY=player.y; e2.investX=player.x; e2.investY=player.y; if(e2.alertAge===undefined) e2.alertAge=0; } shotsHit++; sfx('hit'); for(var s=0;s<5;s++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*200,vy:(Math.random()-0.5)*200,life:0.22,max:0.22,size:2+Math.random()*3,col:[0.85,0.85,0.88,0.95]}); if(e2.hp<=0) killEnemy(e2); dead=true; break; } } }
       if(dead){ if(solidAt(b.x,b.y)) for(var q=0;q<3;q++) particles.push({x:b.x,y:b.y,vx:(Math.random()-0.5)*130,vy:(Math.random()-0.5)*130,life:0.18,max:0.18,size:2,col:[1,0.8,0.3,0.8]}); arr.splice(i,1); } } }
@@ -1086,7 +1124,7 @@ function render(){
   // gun to the first wall, and a white crosshair (four short ticks around a
   // centre dot) sits at the aim point, with the laser running past it. On PC
   // the aim point is the mouse; on touch it sits out along the aim stick.
-  if(player&&(state==='playing'||state==='paused')){ var lx=player.x, ly=player.y, step=14, maxD=620, d=0, hx=lx, hy=ly; while(d<maxD){ hx=lx+Math.cos(player.angle)*d; hy=ly+Math.sin(player.angle)*d; if(solidAt(hx,hy)||pointInProp(hx,hy,0)) break; d+=step; }
+  if(player&&(state==='playing'||state==='paused')){ var lx=player.x, ly=player.y, step=14, maxD=620, d=0, hx=lx, hy=ly; while(d<maxD){ hx=lx+Math.cos(player.angle)*d; hy=ly+Math.sin(player.angle)*d; if(solidAt(hx,hy)||pointInPropShape(hx,hy,false)) break; d+=step; }
     var segs=Math.max(1,Math.floor(d/22)); for(var si=0;si<segs;si++){ var mxp=lx+Math.cos(player.angle)*(si*22+40), myp=ly+Math.sin(player.angle)*(si*22+40); quad(SX(mxp),SY(myp),20,1.8,player.angle,0,[3.0,0.1,0.14,0.8]); }
     var isLocked=(lockedEnemy&&lockedEnemy.hp>0);
     var chx, chy;
@@ -1094,7 +1132,7 @@ function render(){
     else if(inputMode==='touch'){ chx=player.sx+Math.cos(player.angle)*aimDist; chy=player.sy+Math.sin(player.angle)*aimDist; }
     else { chx=mouse.x; chy=mouse.y; }
     if(isLocked){
-      var rc=[3.4,0.15,0.2,1], R=26, L=11, T=2.6;
+      var rc=[3.4,0.15,0.2,1], R=31, L=13, T=3;
       // corner brackets around the locked bandit
       quad(chx-R+L/2,chy-R,L,T,0,0,rc); quad(chx-R,chy-R+L/2,T,L,0,0,rc);
       quad(chx+R-L/2,chy-R,L,T,0,0,rc); quad(chx+R,chy-R+L/2,T,L,0,0,rc);
@@ -1143,7 +1181,7 @@ window.addEventListener('keydown',function(e){ keys[e.code]=true; if(['ArrowUp',
 window.addEventListener('keyup',function(e){ keys[e.code]=false; });
 canvas.addEventListener('mousemove',function(e){ mouse.x=e.clientX; mouse.y=e.clientY; });
 window.addEventListener('mousemove',function(e){ mouse.x=e.clientX; mouse.y=e.clientY; if(performance.now()-lastTouchPointerT>800) inputMode='mouse'; });
-canvas.addEventListener('mousedown',function(e){ if(performance.now()-lastTouchPointerT<800) return; inputMode='mouse'; audio(); mouse.x=e.clientX; mouse.y=e.clientY; if(e.button===2){ e.preventDefault(); if(state==='playing') tryMelee(performance.now()); return; } if(e.button===0){ mouse.down=true; if(state==='playing') startFire(performance.now()); } });
+canvas.addEventListener('mousedown',function(e){ if(performance.now()-lastTouchPointerT<800) return; inputMode='mouse'; audio(); mouse.x=e.clientX; mouse.y=e.clientY; if(e.button===2){ e.preventDefault(); if(state==='playing') tryMelee(performance.now()); return; } if(e.button===0){ mouse.down=true; if(state==='playing'){ updateLockOn(0); startFire(performance.now()); } } });
 window.addEventListener('mouseup',function(e){ if(e.button===0) mouse.down=false; });
 window.addEventListener('blur',function(){ mouse.down=false; keys={}; });
 canvas.addEventListener('contextmenu',function(e){ e.preventDefault(); });
