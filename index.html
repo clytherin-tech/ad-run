@@ -224,7 +224,7 @@
     <div class="card">
       <div class="logo"><div class="l1">BULLET</div><div class="l2">ECHO: AD RUN</div></div>
       <p class="tag">Total darkness, one flashlight cone and a red laser. Clear a dense random building room by room. You have 3 lives: go down and you respawn in the room where you fell with your weapons and progress kept, lose the third and the run ends. Bandits only react when they actually see you, hear gunfire, or catch your flashlight. Furniture is real cover. Weapons are yours forever once picked up, ammo is unlimited, and there is no reload.</p>
-      <div><span class="buildingInfo" id="startBuildingInfo">BUILDING 1 &middot; BANDITS TAKE 3 SHOTS TO KILL (ANY GUN) &middot; MELEE: 1 HIT &middot; YOU GO DOWN IN 5 HITS</span></div>
+      <div><span class="buildingInfo" id="startBuildingInfo">BUILDING 1 &middot; BANDITS TAKE 3 BULLETS TO KILL (ANY GUN) &middot; MELEE: 1 HIT &middot; YOU GO DOWN IN 5 HITS</span></div>
       <button class="cta" id="btnStart">PLAY NOW</button>
       <button class="cta secondary hidden" id="btnInstall" style="margin-top:12px">INSTALL GAME</button>
       <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon in landscape.</p>
@@ -717,19 +717,21 @@ function angDiffAbs(a,b){ var d=(a-b)%(Math.PI*2); if(d>Math.PI)d-=Math.PI*2; if
 function difficultyForRoom(idx){ var t=Math.max(0,idx); return { speed: 82 + t*7, dmg: 20, fireDelay: Math.max(480, 1120 - t*58), spread: Math.max(0.12, 0.32 - t*0.018), burstPause: Math.max(430, 820 - t*38), sight: Math.min(430, 235 + t*17), cone: Math.min(1.22, 0.88 + t*0.028), reaction: Math.max(0.32, 1.05 - t*0.065), suspicion: Math.max(0.85, 2.5 - t*0.14), raiseTime: Math.max(0.28, 0.62 - t*0.03), loseAfter: Math.max(1.7, 3.0 - t*0.1) }; }
 
 /* ============ Game state ============ */
-/* One "shot" = one trigger pull, and every gun deals exactly one shot unit
-   (SHOT_DMG = 34, the pistol's damage) per pull, so a bandit takes the same
-   number of pulls with ANY gun: the pistol deals 34 in its single round, the
-   M16 deals 34 spread across its 3 burst rounds, the M249 deals 34 across
-   its 5 burst rounds, and the SPAS-12 deals 34 across its 8 pellets when a
-   full close-range blast lands. The guns still feel different through
-   spread, burst pattern, pellet count and tap cooldown, which are unchanged. */
-var SHOT_DMG=34;
+/* Damage is counted per BULLET, not per trigger pull: every individual
+   bullet or pellet from ANY gun deals exactly BULLET_DMG = 34. A pistol
+   round is 34, each M16 burst round is 34, each M249 round is 34, and each
+   SPAS-12 pellet is 34. So any 3 hits kill a building 1 bandit: 3 pistol
+   shots, 3 M16 rounds (one burst), the first 3 rounds of an M249 burst, or
+   any 3 shotgun pellets connecting from a single blast. The guns still feel
+   different through spread, burst pattern, pellet count and tap cooldown,
+   which are unchanged. */
+var BULLET_DMG=34;
+var SHOT_DMG=BULLET_DMG; /* legacy alias, same per-bullet value */
 var WEAPONS={
   pistol:{name:'PISTOL', dmg:34, rate:180, tapCooldown:180, burstCount:1, burstInterval:55, auto:false, spread:0.022, pellets:1, speed:880, tex:11, kick:3, sound:'shot'},
-  m16:{name:'M16', dmg:34/3, rate:300, tapCooldown:300, burstCount:3, burstInterval:55, auto:false, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
-  m249:{name:'M249', dmg:34/5, rate:420, tapCooldown:420, burstCount:5, burstInterval:55, auto:false, spread:0.095, pellets:1, speed:950, tex:13, kick:1.6, sound:'auto'},
-  spas:{name:'SPAS-12', dmg:34/8, rate:320, tapCooldown:320, burstCount:1, burstInterval:55, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
+  m16:{name:'M16', dmg:34, rate:300, tapCooldown:300, burstCount:3, burstInterval:55, auto:false, spread:0.05, pellets:1, speed:980, tex:12, kick:2, sound:'auto'},
+  m249:{name:'M249', dmg:34, rate:420, tapCooldown:420, burstCount:5, burstInterval:55, auto:false, spread:0.095, pellets:1, speed:950, tex:13, kick:1.6, sound:'auto'},
+  spas:{name:'SPAS-12', dmg:34, rate:320, tapCooldown:320, burstCount:1, burstInterval:55, auto:false, spread:0.21, pellets:8, speed:820, tex:14, kick:8, sound:'shotgun'}
 };
 var WORDER=['pistol','m16','m249','spas'];
 var player, enemies=[], bullets=[], ebullets=[], pickups=[], particles=[], floatLights=[];
@@ -737,19 +739,20 @@ var cam={x:0,y:0}, keys={}, mouse={x:0,y:0,down:false}, state='menu', startTime=
 var kills=0, streak=0, bestStreak=0, streakTimer=0, shotsFired=0, shotsHit=0, hurtT=0, muzzleT=0, shake=0, meleeT=0, lastBlamT=0;
 var roomsCleared=0, currentRoomIdx=-1, pausedFrom=null, pauseStart=0;
 var lives=3, respawnInvulnT=0;
-/* Building progression: building 1 bandits take 3 shots (trigger pulls, any
-   gun) to kill in every room, and each new building adds exactly 1 shot.
-   Clearing a building advances to the next; losing all 3 lives resets the
-   campaign to building 1 (handled in endGame). */
+/* Building progression: building 1 bandits take 3 bullets (individual
+   hits, any gun) to kill in every room, and each new building adds exactly
+   1 bullet. Clearing a building advances to the next; losing all 3 lives
+   resets the campaign to building 1 (handled in endGame). */
 var buildingNumber=1;
-function shotsForBuilding(n){ return n+2; }
-function banditHp(){ /* Exactly shots x SHOT_DMG, same for every bandit in
-   the building, no per-room scaling and no random roll. The 0.01 epsilon
-   only absorbs floating point rounding in the split burst/pellet damage
-   (34/3, 34/5): it is far smaller than the weakest single round (34/8), so
-   exactly that many full pulls kill, never one pull or round fewer. */
-  return shotsForBuilding(buildingNumber)*SHOT_DMG - 0.01; }
-function updateBuildingInfo(){ var el=document.getElementById('startBuildingInfo'); if(el) el.textContent='BUILDING '+buildingNumber+' \u00B7 BANDITS TAKE '+shotsForBuilding(buildingNumber)+' SHOTS TO KILL (ANY GUN) \u00B7 MELEE: 1 HIT \u00B7 YOU GO DOWN IN 5 HITS'; }
+function bulletsForBuilding(n){ return n+2; }
+function shotsForBuilding(n){ return bulletsForBuilding(n); } /* legacy alias */
+function banditHp(){ /* Exactly bulletsNeeded x BULLET_DMG, same for every
+   bandit in the building, no per-room scaling and no random roll. The 0.01
+   epsilon only absorbs floating point rounding: it is far smaller than a
+   single bullet (34), so exactly that many individual hits kill, never one
+   bullet fewer and never one extra needed. */
+  return bulletsForBuilding(buildingNumber)*BULLET_DMG - 0.01; }
+function updateBuildingInfo(){ var el=document.getElementById('startBuildingInfo'); if(el) el.textContent='BUILDING '+buildingNumber+' \u00B7 BANDITS TAKE '+bulletsForBuilding(buildingNumber)+' BULLETS TO KILL (ANY GUN) \u00B7 MELEE: 1 HIT \u00B7 YOU GO DOWN IN 5 HITS'; }
 function setPlayingCursor(){ if(state==='playing') document.body.classList.add('playing'); else document.body.classList.remove('playing'); }
 var joyL={active:false,id:null,dx:0,dy:0,ox:0,oy:0,startT:0,maxMove:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false,ox:0,oy:0,startT:0,maxMove:0,startX:0,startY:0};
 var aimDist=190, lockedEnemy=null, lockedLostT=0, burstRemaining=0, burstNextTime=0, extraTapPointers={}, inputMode='mouse', lastTouchPointerT=0;
@@ -787,12 +790,12 @@ function newGame(){
 function updateRoomBanner(force){
   if(!player||!rooms.length) return; var r=roomAt(player.x,player.y); var idx=r?r.idx:currentRoomIdx; if(!force && idx===currentRoomIdx) return; if(r) currentRoomIdx=r.idx;
   var room=r||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(!room) return;
-  var nameEl=document.getElementById('roomName'), metaEl=document.getElementById('roomMeta'); if(nameEl) nameEl.textContent=room.name; if(metaEl) metaEl.textContent='Bldg '+buildingNumber+' \u00B7 Room '+(room.idx+1)+' of '+rooms.length+' \u00B7 '+shotsForBuilding(buildingNumber)+' shots to kill \u00B7 Cleared '+roomsCleared;
+  var nameEl=document.getElementById('roomName'), metaEl=document.getElementById('roomMeta'); if(nameEl) nameEl.textContent=room.name; if(metaEl) metaEl.textContent='Bldg '+buildingNumber+' \u00B7 Room '+(room.idx+1)+' of '+rooms.length+' \u00B7 '+bulletsForBuilding(buildingNumber)+' bullets to kill \u00B7 Cleared '+roomsCleared;
   var ps=document.getElementById('pauseSub'); if(ps) ps.textContent=room.name+' \u00B7 BUILDING '+buildingNumber+' \u00B7 THREAT '+(room.idx+1);
 }
 function refreshRoomClears(){
   var cleared=0; rooms.forEach(function(r){ if(!r.hadEnemies) { return; } var alive=enemies.some(function(e){ return e.roomIdx===r.idx && e.hp>0; }); if(!alive){ if(!r.cleared){ r.cleared=true; } cleared++; } });
-  if(cleared!==roomsCleared){ roomsCleared=cleared; var keep=currentRoomIdx; updateRoomBanner(true); currentRoomIdx=keep>=0?keep:currentRoomIdx; var metaEl=document.getElementById('roomMeta'); var room=rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(metaEl&&room) metaEl.textContent='Bldg '+buildingNumber+' \u00B7 Room '+(room.idx+1)+' of '+rooms.length+' \u00B7 '+shotsForBuilding(buildingNumber)+' shots to kill \u00B7 Cleared '+roomsCleared; }
+  if(cleared!==roomsCleared){ roomsCleared=cleared; var keep=currentRoomIdx; updateRoomBanner(true); currentRoomIdx=keep>=0?keep:currentRoomIdx; var metaEl=document.getElementById('roomMeta'); var room=rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(metaEl&&room) metaEl.textContent='Bldg '+buildingNumber+' \u00B7 Room '+(room.idx+1)+' of '+rooms.length+' \u00B7 '+bulletsForBuilding(buildingNumber)+' bullets to kill \u00B7 Cleared '+roomsCleared; }
 }
 function pauseGame(){ if(state!=='playing') return; state='paused'; setPlayingCursor(); pausedFrom='playing'; pauseStart=performance.now(); mouse.down=false; mouse.rightDown=false; if(joyR) joyR.firing=false; hideAllSticks(); document.getElementById('pauseScreen').classList.remove('hidden'); updateRoomBanner(true); }
 function resumeGame(){ if(state!=='paused') return; state='playing'; setPlayingCursor(); document.getElementById('pauseScreen').classList.add('hidden'); if(pauseStart) startTime+=performance.now()-pauseStart; pauseStart=0; lastT=performance.now(); }
@@ -1014,10 +1017,10 @@ function killEnemy(e,byMelee){ if(lockedEnemy===e) lockedEnemy=null; if(e.markEl
   updateHUD(); }
 function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); sfx(won?'win':'hurt');
   var clearedBuilding=buildingNumber;
-  if(won){ buildingNumber=clearedBuilding+1; } else { buildingNumber=1; } /* win: advance one building (shots +1). Lose all lives: campaign resets to building 1. */
+  if(won){ buildingNumber=clearedBuilding+1; } else { buildingNumber=1; } /* win: advance one building (bullets to kill +1). Lose all lives: campaign resets to building 1. */
   $('endTitle').textContent=won?('BUILDING '+clearedBuilding+' CLEARED'):'YOU WENT DOWN';
   $('endSub').textContent=won?'THE AD LIED. YOU DID IT ANYWAY.':'THE BANDITS KEEP THE BUILDING';
-  var eb=$('endBuildingInfo'); if(eb) eb.textContent=won?('Next up: Building '+buildingNumber+' \u00B7 bandits take '+shotsForBuilding(buildingNumber)+' shots to kill (any gun) \u00B7 melee still 1 hit \u00B7 you still go down in 5 hits'):('Campaign reset: back to Building 1 \u00B7 bandits take 3 shots to kill');
+  var eb=$('endBuildingInfo'); if(eb) eb.textContent=won?('Next up: Building '+buildingNumber+' \u00B7 bandits take '+bulletsForBuilding(buildingNumber)+' bullets to kill (any gun) \u00B7 melee still 1 hit \u00B7 you still go down in 5 hits'):('Campaign reset: back to Building 1 \u00B7 bandits take 3 bullets to kill');
   var ba=$('btnAgain'); if(ba) ba.textContent=won?('PLAY BUILDING '+buildingNumber):'PLAY AGAIN - BUILDING 1';
   updateBuildingInfo();
   $('statKills').textContent=kills; $('statStreak').textContent=bestStreak; $('statTime').textContent=fmtTime(elapsed); $('statAcc').textContent=(shotsFired?Math.round(shotsHit/shotsFired*100):0)+'%'; $('endScreen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
