@@ -132,10 +132,13 @@
   .pauseActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
   .cta.secondary{background:#22232a;box-shadow:0 6px 0 #0b0b0e;font-size:19px;padding:13px 22px}
   #hud,.topbar,.pill,.roundBtn,button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-  /* Rotate prompt: shown on phone-size portrait while a run is active (JS toggles body.needs-rotate, CSS body.playing is the no-JS fallback) */
+  /* Rotate prompt: larger portrait screens only (tablets / big portrait displays)
+     while a run is active (JS toggles body.needs-rotate, CSS body.playing is the
+     no-JS fallback). Phone-size portrait (max-width:620px) is a supported layout
+     now and NEVER gets this prompt. */
   #rotatePrompt{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.94);text-align:center;touch-action:none}
   body.needs-rotate #rotatePrompt{display:flex}
-  @media (orientation:portrait) and (max-width:560px){ body.playing #rotatePrompt{display:flex} }
+  @media (orientation:portrait) and (min-width:621px){ body.playing #rotatePrompt{display:flex} }
   #rotatePrompt .rpInner{max-width:320px}
   #rotatePrompt .rpPhone{width:52px;height:88px;margin:0 auto 18px;border:3px solid #fff;border-radius:10px;position:relative;animation:rpTurn 2.2s ease-in-out infinite}
   #rotatePrompt .rpPhone:after{content:"";position:absolute;left:50%;bottom:6px;width:16px;height:3px;margin-left:-8px;border-radius:99px;background:rgba(255,255,255,.6)}
@@ -181,6 +184,55 @@
   @media (orientation:landscape) and (max-height:520px) and (max-width:640px){
     #hpwrap{width:108px;flex-basis:108px} #weaponBox{width:112px;flex-basis:112px} #minimap{width:78px;height:54px} #streakBox{min-width:54px} #weaponSlots span:nth-child(n+3){display:none}
   }
+  /* Phone portrait (approved mockup, Dec 3): phones in portrait are a real,
+     supported layout. One slim row of small dark translucent panels at the
+     very top - health bar + lives hearts left, killstreak center, weapon
+     right - a small SQUARE minimap tucked just below the top right corner,
+     and a compact room / building line under the top row on the left (that
+     line carries the building number and bullets-to-kill). Everything else
+     is pure gameplay, so the taller view shows more of the building above
+     and below the player. Split touch controls are unchanged: left half
+     moves, right half aims, tap on the right fires. This query is portrait
+     + max-width:620px only, so tablets, desktop and every landscape layout
+     keep the HUD exactly as it was. */
+  @media (orientation:portrait) and (max-width:620px){
+    .topbar{top:calc(6px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));right:calc(6px + env(safe-area-inset-right));display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1.15fr);grid-template-rows:auto auto;gap:6px;align-items:start}
+    #centerCol{display:contents}
+    .pill{padding:5px 7px;background:rgba(5,5,8,.82);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+    .pill:before,.pill:after{width:7px;height:7px}
+    .label{font-size:8px;letter-spacing:.1em}
+    #hpwrap{grid-column:1;grid-row:1;width:auto;min-width:0}
+    #hpwrap .label{margin-top:2px !important}
+    #hpwrap .label:first-child{margin-top:0 !important}
+    #hpbarBg{height:7px;margin-top:4px}
+    #livesIcons{font-size:11px;letter-spacing:1px}
+    #streakBox{grid-column:2;grid-row:1;min-width:0;text-align:center;padding:5px 8px}
+    #streakNum{font-size:20px}
+    #weaponBox{grid-column:3;grid-row:1;min-width:0;width:auto;text-align:right}
+    #weaponName{font-size:13px;white-space:nowrap;overflow:hidden}
+    #ammo{font-size:15px;line-height:1.15}
+    #ammo span{font-size:9px}
+    #weaponSlots{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:4px;justify-content:stretch}
+    #weaponSlots span{font-size:7px;padding:2px 3px 2px 4px;white-space:nowrap;overflow:hidden}
+    #minimapWrap{grid-column:3;grid-row:2;justify-self:end;padding:3px;background:rgba(5,5,8,.82);box-shadow:0 2px 10px rgba(0,0,0,.45)}
+    #minimap{width:86px;height:86px}
+    #minimapLabel{display:none}
+    #roomBanner{top:calc(86px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));max-width:calc(100vw - 118px)}
+    #roomBanner .pill{padding:4px 7px}
+    #roomName{font-size:11px}
+    #roomMeta{font-size:7.5px;letter-spacing:.07em;line-height:1.5;margin-top:1px}
+    #btnPause{top:calc(184px + env(safe-area-inset-top));right:calc(6px + env(safe-area-inset-right));width:36px;height:36px;font-size:13px}
+    #btnRow{right:calc(8px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));gap:8px}
+    .roundBtn{width:48px;height:48px;font-size:10px}
+    #announce{top:29%}
+    #inventoryPanel{bottom:calc(70px + env(safe-area-inset-bottom));min-width:0;width:calc(100vw - 16px);padding:10px 12px 12px}
+    #hintPC{display:none}
+  }
+  @media (orientation:portrait) and (max-width:380px){
+    #minimap{width:74px;height:74px}
+    #roomBanner{max-width:calc(100vw - 104px)}
+    #btnPause{top:calc(172px + env(safe-area-inset-top))}
+  }
   /* Tablet touch controls: on larger touch screens (tablets, not phones) both
      thumb sticks get much bigger visible circles and knobs, an invisible
      touch capture halo extends well past each circle so thumbs land easily,
@@ -218,7 +270,7 @@
   <div id="stickL" class="stick"><div class="knob"></div></div>
   <div id="stickR" class="stick"><div class="knob"></div></div>
   <div id="btnRow"><button class="roundBtn" id="btnMelee" style="background:rgba(255,210,31,.85);color:#000;border-color:#ffd21f">MELEE</button><button class="roundBtn" id="btnSwap">SWAP</button></div>
-  <div id="rotatePrompt" role="alert" aria-live="polite"><div class="rpInner"><div class="rpPhone" aria-hidden="true"></div><div class="rpTitle">ROTATE YOUR DEVICE</div><p class="rpText">Turn your phone sideways to play in landscape. The full HUD fits in landscape, and the game is paused here until you rotate.</p></div></div>
+  <div id="rotatePrompt" role="alert" aria-live="polite"><div class="rpInner"><div class="rpPhone" aria-hidden="true"></div><div class="rpTitle">ROTATE YOUR DEVICE</div><p class="rpText">Turn this device sideways to play in landscape. The full HUD fits in landscape on larger screens, and the game is paused here until you rotate. On a phone, portrait play is supported, no need to rotate.</p></div></div>
 
   <div class="screen" id="startScreen">
     <div class="card">
@@ -227,11 +279,11 @@
       <div><span class="buildingInfo" id="startBuildingInfo">BUILDING 1 &middot; BANDITS TAKE 3 BULLETS TO KILL (ANY GUN) &middot; MELEE: 1 HIT &middot; YOU GO DOWN IN 5 HITS</span></div>
       <button class="cta" id="btnStart">PLAY NOW</button>
       <button class="cta secondary hidden" id="btnInstall" style="margin-top:12px">INSTALL GAME</button>
-      <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon in landscape.</p>
+      <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon.</p>
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
       <div class="controls">
         <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over or near a bandit to lock on: the red brackets hold him, your laser and shots track him, and the lock breaks if he ducks behind real cover or you aim well away.</div>
-        <div><b>Mobile - landscape</b>Rotate your phone sideways to play. Touch anywhere on the left half to move: the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
+        <div><b>Mobile - portrait on phone, landscape on tablet</b>On a phone, play in portrait: one slim HUD row sits at the very top and the small square minimap tucks under the top right corner, so you can see further above and below you. On a tablet, play in landscape. Either way the screen stays split: touch anywhere on the left half to move, the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
         <div><b>They have to see you</b>Bandits patrol unaware until you enter their sight cone with clear line of sight. A glimpse makes them suspicious (?), a clear look makes them alerted (!) with a beat before they fire. Break sight and they search your last spot, then settle. Come up behind one, outside his cone, and he never turns, light or no light: your flashlight only gives you away if he can actually see it, so you can walk right up to his back for a silent melee kill. Loud gunfire still carries.</div>
         <div><b>Shout rule + cover</b>An alerted bandit only wakes his room if he lives a few seconds and shouts. Drop him fast and the room stays quiet. Beds, tables, islands and counters block sight, movement and bullets. Esc pauses, cursor hides in play.</div>
         <div><b>3 lives + minimap</b>Lives are shown by your health. On a death with lives left you respawn at full health in that room and its live bandits reset to unaware. The minimap under the Killstreak counter is earned: rooms and hallways only appear once you have entered or seen them, and red enemy dots show only in discovered rooms, so a new room stays a surprise. The white dot is you.</div>
@@ -1561,10 +1613,17 @@ document.addEventListener('touchmove',function(e){ var t=e.target; if(t && t.clo
 canvas.addEventListener('touchstart',function(e){ e.preventDefault(); },{passive:false});
 canvas.addEventListener('touchmove',function(e){ e.preventDefault(); },{passive:false});
 
-/* ============ Portrait phone = rotate prompt, landscape phone = compact HUD ============ */
+/* ============ Phone portrait = supported layout, larger portrait = rotate prompt ============ */
+/* Phone portrait is defined by the viewport alone (portrait + width <= 620px),
+   matching the CSS media query exactly: on those screens portrait is the
+   intended layout, there is no rotate prompt, and the minimap canvas goes
+   square. Larger portrait screens (tablets and big portrait displays) keep
+   the old landscape behaviour, rotate prompt included. */
 function isTouchDevice(){ return ('ontouchstart' in window) || (navigator.maxTouchPoints||0)>0; }
-function isPortraitPhone(){ return isTouchDevice() && window.innerWidth<window.innerHeight && Math.min(window.innerWidth,window.innerHeight)<=620; }
-function checkRotate(){ var need=isPortraitPhone() && (state==='playing'||state==='paused'); document.body.classList.toggle('needs-rotate',need); if(need){ mouse.down=false; hideAllSticks(); } }
+function isPhonePortrait(){ return window.innerWidth<=620 && window.innerHeight>window.innerWidth; }
+function isPortraitPhone(){ return isTouchDevice() && isPhonePortrait(); }
+function syncMinimapSize(){ var c=document.getElementById('minimap'); if(!c) return; var sq=isPhonePortrait(); var mw=sq?240:300, mh=sq?240:216; if(c.width!==mw||c.height!==mh){ c.width=mw; c.height=mh; } }
+function checkRotate(){ var phonePortrait=isPhonePortrait(); document.body.classList.toggle('phone-portrait',phonePortrait); syncMinimapSize(); var need=isTouchDevice() && !phonePortrait && window.innerHeight>window.innerWidth && (state==='playing'||state==='paused'); document.body.classList.toggle('needs-rotate',need); if(need){ mouse.down=false; hideAllSticks(); } }
 window.addEventListener('resize',checkRotate);
 window.addEventListener('orientationchange',function(){ setTimeout(checkRotate,60); setTimeout(resize,60); });
 checkRotate();
@@ -1578,7 +1637,7 @@ function tryLandscapeFullscreen(){
     if(!req) return; /* e.g. iPhone Safari: no element fullscreen, the landscape layout still works without it */
     var p;
     try{ p=req.call(el,{navigationUI:'hide'}); }catch(e1){ try{ p=req.call(el); }catch(e2){ return; } }
-    function lock(){ try{ if(screen.orientation&&screen.orientation.lock){ var lp=screen.orientation.lock('landscape'); if(lp&&lp.catch) lp.catch(function(){}); } }catch(e){} }
+    function lock(){ if(isPhonePortrait()) return; /* phones in portrait stay in portrait: never force them back to landscape */ try{ if(screen.orientation&&screen.orientation.lock){ var lp=screen.orientation.lock('landscape'); if(lp&&lp.catch) lp.catch(function(){}); } }catch(e){} }
     if(p&&p.then) p.then(lock).catch(function(){});
     else setTimeout(lock,50);
   }catch(e){}
