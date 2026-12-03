@@ -327,7 +327,21 @@
 var canvas=document.getElementById('gl'), gl=canvas.getContext('webgl',{antialias:true,alpha:false,powerPreference:'high-performance'});
 if(!gl){ document.querySelector('#startScreen .tag').textContent='WebGL is not available in this browser, so the game cannot start. Try Chrome, Safari, or Edge on a recent device.'; document.getElementById('btnStart').style.display='none'; }
 var W=0,H=0,DPR=1;
-function resize(){ DPR=Math.min(window.devicePixelRatio||1,2); W=window.innerWidth; H=window.innerHeight; canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR); if(gl) gl.viewport(0,0,canvas.width,canvas.height); }
+/* ENGAGE_CAP: the farthest distance at which a bandit may see, glimpse, be
+   tipped off by the flashlight beam, or shoot the player. It is derived from
+   the current view: half the view's smaller dimension (the worst-case aim
+   axis) plus the camera's maximum lookahead lead (0.21 x smaller dimension),
+   minus margins for the bandit's sprite size and for the camera's follow
+   lag while the player sprints straight at his aim point. A bandit ahead of
+   the player is therefore always visible on screen
+   before it can engage him, on any screen size. On large screens the cap sits
+   above every designed range (sight maxes at 430, glimpse at ~482, beam at
+   580) and changes nothing; it only trims ranges on small phone views where
+   those ranges would otherwise reach in from off screen. Recomputed on every
+   resize / rotation. */
+var ENGAGE_CAP=520;
+function computeEngageCap(){ var md=Math.min(W,H); ENGAGE_CAP=Math.max(170, Math.round(md*0.5 + md*0.21 - 54)); }
+function resize(){ DPR=Math.min(window.devicePixelRatio||1,2); W=window.innerWidth; H=window.innerHeight; canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR); if(gl) gl.viewport(0,0,canvas.width,canvas.height); computeEngageCap(); }
 window.addEventListener('resize',resize); resize();
 
 /* ============ Atlas texture (procedural, crisp) ============ */
@@ -995,7 +1009,7 @@ var WEAPONS={
 };
 var WORDER=['pistol','m16','m249','spas'];
 var player, enemies=[], bullets=[], ebullets=[], pickups=[], particles=[], floatLights=[];
-var cam={x:0,y:0}, keys={}, mouse={x:0,y:0,down:false}, state='menu', startTime=0, elapsed=0;
+var cam={x:0,y:0}, camLead={x:0,y:0}, keys={}, mouse={x:0,y:0,down:false}, state='menu', startTime=0, elapsed=0;
 var kills=0, streak=0, bestStreak=0, streakTimer=0, shotsFired=0, shotsHit=0, hurtT=0, muzzleT=0, shake=0, meleeT=0, lastBlamT=0;
 var roomsCleared=0, currentRoomIdx=-1, pausedFrom=null, pauseStart=0;
 var lives=3, respawnInvulnT=0;
@@ -1042,7 +1056,7 @@ function newGame(){
       enemies.push(en);
     }});
   if(rooms[2]){ var mkx=rooms[2].cx*TS, mky=rooms[2].cy*TS; if(!pointInProp(mkx,mky,20)) pickups.push({x:mkx,y:mky,type:'medkit',tex:16,bob:Math.random()*6}); }
-  cam.x=player.x; cam.y=player.y;
+  cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0;
   state='playing'; setPlayingCursor(); document.getElementById('hud').classList.remove('hidden'); document.getElementById('pauseScreen').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('startScreen').classList.add('hidden');
   updateRoomBanner(true);
   updateHUD();
@@ -1216,7 +1230,7 @@ function respawnPlayer(deathRoom){
   var room=deathRoom||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(!room) return;
   room.discovered=true;
   var sp=findRoomSpawn(room); player.x=sp.x; player.y=sp.y; player.hp=player.maxhp; player.lastShot=0; player.lastMelee=0;
-  cam.x=player.x; cam.y=player.y; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false;
+  cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false;
   // Bandits in the death room reset to unaware at their posts; dead bandits stay dead and other rooms are untouched.
   enemies.forEach(function(e){ if(e.hp<=0||e.roomIdx!==room.idx) return; if(!collide(e.homeX,e.homeY,22)){ e.x=e.homeX; e.y=e.homeY; } e.state='unaware'; e.suspiciousT=0; e.seenTimer=0; e.raiseT=0; e.alertAge=0; e.shouted=false; e.loseT=0; e.searchT=0; e.burst=0; e.lastSeenX=e.x; e.lastSeenY=e.y; e.investX=e.x; e.investY=e.y; if(e.markEl){ e.markEl.style.display='none'; } e.markKind=''; });
   doors.forEach(function(d){ if(d.rooms.indexOf(room.idx)>=0 && Math.hypot(player.x-d.x,player.y-d.y)>44) d.open=false; });
@@ -1289,6 +1303,58 @@ function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=fa
   updateBuildingInfo();
   $('statKills').textContent=kills; $('statStreak').textContent=bestStreak; $('statTime').textContent=fmtTime(elapsed); $('statAcc').textContent=(shotsFired?Math.round(shotsHit/shotsFired*100):0)+'%'; $('endScreen').classList.remove('hidden'); $('hud').classList.add('hidden'); }
 
+/* ============ Camera: soft follow with lookahead ============
+   The camera is NOT hard-centred on the player. Each frame it eases toward a
+   target that leads the player: mostly toward where he is aiming (the player
+   wants to see what he is shooting at), plus a smaller lead toward where he
+   is moving. The lead is smoothed on its own slower ease so whipping the
+   crosshair around pans the view instead of jerking it, and the camera
+   position itself eases with a frame-rate independent exponential damp, so
+   the player drifts around inside the view and settles off centre.
+   Guarantees, applied after the easing every frame:
+   - the total lead never exceeds 21% of the view's smaller dimension;
+   - the player always stays fully inside the view with margin (never at an
+     edge, never clipped), even while sprinting against the camera lag;
+   - the camera never shows more beyond the world edge than the old centred
+     camera did (it is clamped to the world bounds whenever the view is
+     smaller than the world). */
+function updateCamera(dt, mvx, mvy){
+  var minDim=Math.min(W,H); if(minDim<=0||!player) return;
+  var maxLead=minDim*0.21;
+  // --- desired lead ---
+  var lx=0, ly=0;
+  // Aim lead (the heavy weight): toward the crosshair. On PC the crosshair is
+  // the mouse, so the lead grows with how far the cursor sits from the
+  // player; on touch it follows the facing and the aim stick's reach.
+  if(inputMode==='touch'){
+    var aScale=Math.min(1, aimDist/300);
+    lx+=Math.cos(player.angle)*minDim*0.155*aScale;
+    ly+=Math.sin(player.angle)*minDim*0.155*aScale;
+  } else {
+    var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2;
+    var avx=mouse.x-psx, avy=mouse.y-psy, aLen=Math.hypot(avx,avy);
+    if(aLen>1){ var aScale2=Math.min(1, aLen/340); lx+=avx/aLen*minDim*0.155*aScale2; ly+=avy/aLen*minDim*0.155*aScale2; }
+  }
+  // Movement lead (the light weight): a small push toward the run direction.
+  if(mvx||mvy){ lx+=mvx*minDim*0.065; ly+=mvy*minDim*0.065; }
+  // Cap the combined lead so aim + movement together stay inside the budget.
+  var lLen=Math.hypot(lx,ly); if(lLen>maxLead){ lx*=maxLead/lLen; ly*=maxLead/lLen; }
+  // --- ease the lead, then ease the camera toward player + lead ---
+  var kLead=1-Math.exp(-dt*3.4), kCam=1-Math.exp(-dt*5.4);
+  camLead.x+=(lx-camLead.x)*kLead; camLead.y+=(ly-camLead.y)*kLead;
+  var tx=player.x+camLead.x, ty=player.y+camLead.y;
+  cam.x+=(tx-cam.x)*kCam; cam.y+=(ty-cam.y)*kCam;
+  // --- world clamp: never frame more past the world edge than centring did ---
+  var WW=MW*TS, WH=MH*TS;
+  if(W<WW) cam.x=Math.max(W/2, Math.min(WW-W/2, cam.x)); else cam.x=WW/2;
+  if(H<WH) cam.y=Math.max(H/2, Math.min(WH-H/2, cam.y)); else cam.y=WH/2;
+  // --- player margin clamp: fully in view with room to spare, always ---
+  var M=58;
+  var spx=player.x-cam.x+W/2, spy=player.y-cam.y+H/2;
+  if(spx<M) cam.x=player.x+W/2-M; else if(spx>W-M) cam.x=player.x-W/2+M;
+  if(spy<M) cam.y=player.y+H/2-M; else if(spy>H-M) cam.y=player.y-H/2+M;
+}
+
 /* ============ Update ============ */
 function update(dt,now){
   if(state!=='playing') return; elapsed=(now-startTime)/1000; respawnInvulnT=Math.max(0,respawnInvulnT-dt);
@@ -1312,8 +1378,8 @@ function update(dt,now){
   // via startFire(); bursts already started are processed above.
   if(streakTimer>0){ streakTimer-=dt; if(streakTimer<=0&&streak>0){ streak=0; updateHUD(); } }
   hurtT=Math.max(0,hurtT-dt*2.2); muzzleT=Math.max(0,muzzleT-dt*14); meleeT=Math.max(0,meleeT-dt*5);
-  // camera
-  cam.x+=(player.x-cam.x)*Math.min(1,dt*7); cam.y+=(player.y-cam.y)*Math.min(1,dt*7); shake=Math.max(0,shake-dt*26);
+  // camera: soft follow with aim/movement lookahead (see updateCamera)
+  updateCamera(dt, moving?mx/ml:0, moving?my/ml:0); shake=Math.max(0,shake-dt*26);
   // enemies: vision = range + line of sight + facing cone. States: unaware / suspicious / alerted / searching
   enemies.forEach(function(e){ if(e.hp<=0) return; e.flash=Math.max(0,(e.flash||0)-dt*6); e.think-=dt*1000;
     var dx=player.x-e.x, dy=player.y-e.y, dist=Math.hypot(dx,dy)||0.001, angTo=Math.atan2(dy,dx);
@@ -1323,16 +1389,21 @@ function update(dt,now){
     // player outside his facing cone, even at touching distance behind him.
     var inCone=facingDiff<coneHalf;
     var inInner=facingDiff<coneHalf*0.6;
-    var clearLook=hasLOS && inCone && dist<(e.sight||260);
-    var goodLook=hasLOS && inInner && dist<(e.sight||260)*0.92;
-    var edgeGlimpse=hasLOS && facingDiff<coneHalf*1.25 && dist<(e.sight||260)*1.12;
+    // Fairness cap (see ENGAGE_CAP at resize): sight, glimpse and beam ranges
+    // are trimmed to the distance the player can actually see in his aim
+    // direction on this screen, so a bandit ahead is on screen before it can
+    // spot or engage him. On large screens the cap changes nothing.
+    var eSight=Math.min(e.sight||260, ENGAGE_CAP);
+    var clearLook=hasLOS && inCone && dist<eSight;
+    var goodLook=hasLOS && inInner && dist<eSight*0.92;
+    var edgeGlimpse=hasLOS && facingDiff<coneHalf*1.25 && dist<Math.min((e.sight||260)*1.12, ENGAGE_CAP);
     // Flashlight can only give you away if the bandit can actually see the light:
     // you must be inside or near his field of view (facingDiff within ~1.5x his
     // cone). A beam landing on his back while you approach from behind, outside
     // his cone, never registers, so a rear approach stays undetected all the
     // way to melee range.
     var beamOn=false, beamNear=false;
-    if(hasLOS && dist<580 && facingDiff<coneHalf*1.5){ var fromPlayer=Math.atan2(e.y-player.y,e.x-player.x); var bd=angDiffAbs(fromPlayer,player.angle); if(bd<0.52) beamOn=true; else if(bd<0.85 && dist<380) beamNear=true; }
+    if(hasLOS && dist<Math.min(580,ENGAGE_CAP) && facingDiff<coneHalf*1.5){ var fromPlayer=Math.atan2(e.y-player.y,e.x-player.x); var bd=angDiffAbs(fromPlayer,player.angle); if(bd<0.52) beamOn=true; else if(bd<0.85 && dist<380) beamNear=true; }
     if(clearLook||beamOn){ e.lastSeenX=player.x; e.lastSeenY=player.y; e.investX=player.x; e.investY=player.y; }
     // --- state transitions ---
     if(e.state==='unaware'){
@@ -1369,7 +1440,7 @@ function update(dt,now){
       if(useDist>want+14) moveEntity(e,useDx/useDist*e.speed*dt,useDy/useDist*e.speed*dt,e.r);
       else if(useDist<want-44 && clearLook) moveEntity(e,-useDx/useDist*e.speed*0.55*dt,-useDy/useDist*e.speed*0.55*dt,e.r);
       // shooting only after the raise-the-gun beat, and only on a clear look, no reload pause: bursts keep coming on fireDelay
-      if(clearLook && e.raiseT<=0 && dist<520){ if(now-e.lastShot>(e.fireDelay||800)+Math.random()*320){ e.lastShot=now; e.burst=2+((Math.random()*3)|0); }
+      if(clearLook && e.raiseT<=0 && dist<Math.min(520,ENGAGE_CAP)){ if(now-e.lastShot>(e.fireDelay||800)+Math.random()*320){ e.lastShot=now; e.burst=2+((Math.random()*3)|0); }
         if(e.burst>0&&now-(e.lastBurst||0)>125){ e.lastBurst=now; e.burst--; e.flash=1; var ang2=e.angle+(Math.random()-0.5)*2*(e.spread||0.2); ebullets.push({x:e.x+Math.cos(e.angle)*28,y:e.y+Math.sin(e.angle)*28,vx:Math.cos(ang2)*640,vy:Math.sin(ang2)*640,life:BULLET_LIFE,dmg:20}); /* flat 20 per hit, no random roll: 100 hp player goes down in exactly 5 hits */ sfx('eshot'); floatLights.push({x:e.sx||0,y:e.sy||0,i:0.4,life:0.06}); } }
     }
     });
