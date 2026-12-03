@@ -276,7 +276,7 @@
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
       <div class="controls">
         <div><b>PC - Twin stick</b>The crosshair is your cursor: move the mouse to aim, WASD moves in screen directions. Each click fires once (M16 and M249 fire short bursts per click), holding does not fire. Right click for silent melee. Keys 1-4 switch to any weapon you have picked up. Q also cycles. No reload, unlimited ammo. Move the crosshair over or near a bandit to lock on: the red brackets hold him, your laser and shots track him, and the lock breaks if he ducks behind real cover or you aim well away.</div>
-        <div><b>Mobile - portrait on phone, landscape on tablet</b>On a phone, play in portrait: one slim HUD row sits at the very top and the small square minimap sits centered just below it, so you can see further above and below you. On a tablet, play in landscape. Either way the screen stays split: touch anywhere on the left half to move, the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser, tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
+        <div><b>Mobile - portrait on phone, landscape on tablet</b>On a phone, play in portrait: one slim HUD row sits at the very top and the small square minimap sits centered just below it, so you can see further above and below you. On a tablet, play in landscape. Either way the screen stays split: touch anywhere on the left half to move, the stick appears where your thumb lands. Touch and drag on the right half to aim the crosshair and laser: the crosshair moves with your thumb and stays right where you leave it when you lift, so the next drag keeps aiming from that same spot. Tap the right half to fire (tap fast for rapid fire). MELEE button is a silent close attack, SWAP cycles only the weapons you own. Doors open when you walk into them; tap an open door near you to close it.</div>
         <div><b>They have to see you</b>Bandits patrol unaware until you enter their sight cone with clear line of sight. A glimpse makes them suspicious (?), a clear look makes them alerted (!) with a beat before they fire. Break sight and they search your last spot, then settle. Come up behind one, outside his cone, and he never turns, light or no light: your flashlight only gives you away if he can actually see it, so you can walk right up to his back for a silent melee kill. Loud gunfire still carries.</div>
         <div><b>Shout rule + cover</b>An alerted bandit only wakes his room if he lives a few seconds and shouts. Drop him fast and the room stays quiet. Beds, tables, islands and counters block sight, movement and bullets. Esc pauses, cursor hides in play.</div>
         <div><b>3 lives + minimap</b>Lives are shown by your health. On a death with lives left you respawn at full health in that room and its live bandits reset to unaware. The minimap at the top center of the screen is earned: rooms and hallways only appear once you have entered or seen them, and red enemy dots show only in discovered rooms, so a new room stays a surprise. The white dot is you.</div>
@@ -1021,8 +1021,19 @@ function banditHp(){ /* Exactly bulletsNeeded x BULLET_DMG, same for every
   return bulletsForBuilding(buildingNumber)*BULLET_DMG - 0.01; }
 function updateBuildingInfo(){ var el=document.getElementById('startBuildingInfo'); if(el) el.textContent='BUILDING '+buildingNumber+' \u00B7 BANDITS TAKE '+bulletsForBuilding(buildingNumber)+' BULLETS TO KILL (ANY GUN) \u00B7 MELEE: 1 HIT \u00B7 YOU GO DOWN IN 5 HITS'; }
 function setPlayingCursor(){ if(state==='playing') document.body.classList.add('playing'); else document.body.classList.remove('playing'); }
-var joyL={active:false,id:null,dx:0,dy:0,ox:0,oy:0,startT:0,maxMove:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false,ox:0,oy:0,startT:0,maxMove:0,startX:0,startY:0};
+var joyL={active:false,id:null,dx:0,dy:0,ox:0,oy:0,startT:0,maxMove:0}, joyR={active:false,id:null,dx:0,dy:0,firing:false,ox:0,oy:0,startT:0,maxMove:0,startX:0,startY:0,lastX:0,lastY:0};
 var aimDist=190, lockedEnemy=null, lockedLostT=0, burstRemaining=0, burstNextTime=0, extraTapPointers={}, inputMode='mouse', lastTouchPointerT=0;
+/* Persistent touch aim point, in world coordinates. On touch devices the
+   crosshair lives at this point: it is placed in front of the player when a
+   run starts or he respawns, and after that it moves ONLY by the aim thumb's
+   drag deltas (finger movement, 1:1). Lifting the thumb changes nothing, so
+   the crosshair stays exactly where it was left, and the next touch keeps
+   aiming from that same spot instead of re-anchoring to the new stick and
+   snapping the aim to the drag's direction and length. player.angle and
+   aimDist are re-derived from this point every frame in update(), so the
+   laser, flashlight cone, camera lead, lock-on and shots all follow it. */
+var touchAimX=0, touchAimY=0, touchAimInit=false;
+function syncTouchAim(){ if(!player) return; touchAimX=player.x+Math.cos(player.angle)*aimDist; touchAimY=player.y+Math.sin(player.angle)*aimDist; touchAimInit=true; }
 var consumedTapPointers={}; // touch pointers that closed a door on touch-down: their release must not fire or start a stick
 
 function newGame(){
@@ -1038,7 +1049,7 @@ function newGame(){
   var al=document.getElementById('alertLayer'); if(al) al.innerHTML='';
   var ll=document.getElementById('lootLayer'); if(ll) ll.innerHTML='';
   var ip=document.getElementById('inventoryPanel'); if(ip) ip.classList.add('hidden');
-  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; aimDist=190; lockedEnemy=null; burstRemaining=0; burstNextTime=0; extraTapPointers={}; hideAllSticks(); if(rooms[0]) rooms[0].discovered=true;
+  kills=0; streak=0; bestStreak=0; streakTimer=0; shotsFired=0; shotsHit=0; hurtT=0; shake=0; meleeT=0; elapsed=0; startTime=performance.now(); roomsCleared=0; currentRoomIdx=-1; pausedFrom=null; lives=3; respawnInvulnT=0; aimDist=190; touchAimInit=false; syncTouchAim(); lockedEnemy=null; burstRemaining=0; burstNextTime=0; extraTapPointers={}; hideAllSticks(); if(rooms[0]) rooms[0].discovered=true;
   var dropPlan=['m16',null,'spas',null,'m249',null,'m16','spas',null,'m249',null,'m16',null,'spas'];
   var di=0;
   rooms.forEach(function(r,idx){ if(idx===0) return; var diff=difficultyForRoom(idx); var n= idx<=2 ? 1 : (1+((Math.random()*2)|0)); if(idx>=rooms.length-2) n=2; r.hadEnemies=n>0;
@@ -1223,7 +1234,7 @@ function respawnPlayer(deathRoom){
   var room=deathRoom||rooms[Math.max(0,currentRoomIdx)]||rooms[0]; if(!room) return;
   room.discovered=true;
   var sp=findRoomSpawn(room); player.x=sp.x; player.y=sp.y; player.hp=player.maxhp; player.lastShot=0; player.lastMelee=0;
-  cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false;
+  cam.x=player.x; cam.y=player.y; camLead.x=0; camLead.y=0; bullets=[]; ebullets=[]; respawnInvulnT=2.0; hurtT=0; shake=0; mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); if(joyR) joyR.firing=false; syncTouchAim();
   // Bandits in the death room reset to unaware at their posts; dead bandits stay dead and other rooms are untouched.
   enemies.forEach(function(e){ if(e.hp<=0||e.roomIdx!==room.idx) return; if(!collide(e.homeX,e.homeY,22)){ e.x=e.homeX; e.y=e.homeY; } e.state='unaware'; e.suspiciousT=0; e.seenTimer=0; e.raiseT=0; e.alertAge=0; e.shouted=false; e.loseT=0; e.searchT=0; e.burst=0; e.lastSeenX=e.x; e.lastSeenY=e.y; e.investX=e.x; e.investY=e.y; if(e.markEl){ e.markEl.style.display='none'; } e.markKind=''; });
   doors.forEach(function(d){ if(d.rooms.indexOf(room.idx)>=0 && Math.hypot(player.x-d.x,player.y-d.y)>44) d.open=false; });
@@ -1353,8 +1364,17 @@ function update(dt,now){
   if(state!=='playing') return; elapsed=(now-startTime)/1000; respawnInvulnT=Math.max(0,respawnInvulnT-dt);
   // Aim first: the character always turns to face the crosshair.
   var isTouch=(inputMode==='touch');
-  if(joyR.active&&(Math.abs(joyR.dx)>0.12||Math.abs(joyR.dy)>0.12)){ player.angle=Math.atan2(joyR.dy,joyR.dx); var mag=Math.min(1,Math.hypot(joyR.dx,joyR.dy)); if(mag>0.12) aimDist=Math.max(70,Math.min(300,mag*300)); }
-  else if(!isTouch){ var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2; var mdx=mouse.x-psx, mdy=mouse.y-psy; if(Math.hypot(mdx,mdy)>12) player.angle=Math.atan2(mdy,mdx); }
+  if(isTouch){
+    // Touch aim comes from the persistent aim point (see touchAimX/Y): the
+    // facing and crosshair distance are derived from where the crosshair
+    // actually sits, never from the aim stick's current displacement, so
+    // lifting and re-touching the aim thumb cannot reset or jump the aim.
+    if(!touchAimInit) syncTouchAim();
+    var tax=touchAimX-player.x, tay=touchAimY-player.y, tad=Math.hypot(tax,tay);
+    if(tad>4) player.angle=Math.atan2(tay,tax);
+    aimDist=Math.max(30,Math.min(340,tad));
+  }
+  else { var psx=player.x-cam.x+W/2, psy=player.y-cam.y+H/2; var mdx=mouse.x-psx, mdy=mouse.y-psy; if(Math.hypot(mdx,mdy)>12) player.angle=Math.atan2(mdy,mdx); }
   updateLockOn(dt);
   updateDoors(dt);
   processBurst(now);
@@ -1624,7 +1644,7 @@ window.addEventListener('pointerdown',function(e){
   if(x < W/2){
     if(!joyL.active){ joyL.id=e.pointerId; joyL.startT=now; showStick($('stickL'),joyL,x,y); }
   } else {
-    if(!joyR.active){ joyR.id=e.pointerId; joyR.startT=now; joyR.startX=x; joyR.startY=y; showStick($('stickR'),joyR,x,y); }
+    if(!joyR.active){ joyR.id=e.pointerId; joyR.startT=now; joyR.startX=x; joyR.startY=y; joyR.lastX=x; joyR.lastY=y; if(!touchAimInit) syncTouchAim(); showStick($('stickR'),joyR,x,y); }
     else { extraTapPointers[e.pointerId]={startT:now,x:x,y:y,maxMove:0}; }
   }
   try{ e.preventDefault(); }catch(err){}
@@ -1633,7 +1653,17 @@ window.addEventListener('pointermove',function(e){
   if(e.pointerType==='mouse') return;
   if(extraTapPointers[e.pointerId]){ var et=extraTapPointers[e.pointerId]; et.maxMove=Math.max(et.maxMove,Math.hypot(e.clientX-et.x,e.clientY-et.y)); }
   if(joyL.active&&e.pointerId===joyL.id) moveStick($('stickL'),joyL,e.clientX,e.clientY);
-  if(joyR.active&&e.pointerId===joyR.id) moveStick($('stickR'),joyR,e.clientX,e.clientY);
+  if(joyR.active&&e.pointerId===joyR.id){
+    // Drag-delta aiming: the crosshair moves by exactly how far the thumb
+    // travelled since the last move event, starting from wherever the
+    // crosshair was left. The stick's own displacement from its anchor is
+    // only the on-screen knob visual now; it no longer sets the aim, which
+    // is what made the crosshair jump on every new touch.
+    if(!touchAimInit) syncTouchAim();
+    touchAimX+=e.clientX-(joyR.lastX||e.clientX); touchAimY+=e.clientY-(joyR.lastY||e.clientY);
+    joyR.lastX=e.clientX; joyR.lastY=e.clientY;
+    moveStick($('stickR'),joyR,e.clientX,e.clientY);
+  }
 });
 function floatingPointerEnd(e){
   if(e.pointerType==='mouse') return;
@@ -1645,7 +1675,8 @@ function floatingPointerEnd(e){
     var dur=now-(joyR.startT||now); var dist=Math.max(joyR.maxMove||0,Math.hypot(e.clientX-(joyR.ox||e.clientX),e.clientY-(joyR.oy||e.clientY)));
     var wasTap=(dur<250&&dist<12);
     hideStick($('stickR'),joyR);
-    // Keep facing + crosshair: player.angle and aimDist are intentionally untouched on release.
+    // Keep facing + crosshair: the persistent aim point is intentionally
+    // untouched on release, so the crosshair stays where the thumb left it.
     if(wasTap&&state==='playing') startFire(now);
     return;
   }
