@@ -271,6 +271,7 @@
       <p class="tag">Total darkness, one flashlight cone and a red laser. Clear a dense random building room by room. You have 3 lives: go down and you respawn in the room where you fell with your weapons and progress kept, lose the third and the run ends. Bandits only react when they actually see you, hear gunfire, or catch your flashlight. Furniture is real cover and never blocks a doorway. Every doorway has a real door: walk into it to open it, click or tap an open door near you to close it, and a closed door blocks sight and bullets for everyone, bandits included. Weapons are yours forever once picked up, ammo is unlimited, and there is no reload.</p>
       <div><span class="buildingInfo" id="startBuildingInfo">BUILDING 1 &middot; BANDITS TAKE 3 BULLETS TO KILL (ANY GUN) &middot; MELEE: 1 HIT &middot; YOU GO DOWN IN 5 HITS</span></div>
       <button class="cta" id="btnStart">PLAY NOW</button>
+      <button class="cta secondary hidden" id="btnRestartStart" style="margin-top:12px">RESTART: BUILDING 1</button>
       <button class="cta secondary hidden" id="btnInstall" style="margin-top:12px">INSTALL GAME</button>
       <p class="tag" id="installHint" style="font-size:12.5px;margin-top:12px">Play it like a real app, fullscreen with no browser bar: add it to your home screen once (Share or browser menu, then Add to Home Screen / Install app), then launch it from the icon.</p>
       <div class="weapons"><span>1 PISTOL - START</span><span>2 M16 - AUTO</span><span>3 M249 - RAPID</span><span>4 SPAS-12 - SHOTGUN</span><span>MELEE - SILENT</span></div>
@@ -1015,6 +1016,25 @@ var REGEN_DELAY=3, REGEN_RATE=5, timeSinceDamage=999;
    1 bullet. Clearing a building advances to the next; losing all 3 lives
    resets the campaign to building 1 (handled in endGame). */
 var buildingNumber=1;
+/* ============ Automatic campaign save (localStorage, per device) ============
+   The save holds the building the player should start NEXT, plus the
+   bullets-to-kill that goes with it (derived from the building number, but
+   stored alongside so the record is self describing). It is written
+   automatically: when a run starts, the moment a building is cleared (the
+   save advances to the next building right away, so closing the game on the
+   results screen still keeps the progress), and when losing all 3 lives
+   resets the campaign to building 1. Everything is wrapped in try/catch:
+   if localStorage is unavailable (private mode, blocked storage) the game
+   silently falls back to the old in-memory behaviour. The save is per
+   origin, so the installed app and any other copy of the page each keep
+   their own. */
+var SAVE_KEY='bulletEchoAdRunSaveV1';
+function loadSave(){ try{ var raw=window.localStorage.getItem(SAVE_KEY); if(!raw) return 0; var d=JSON.parse(raw); var n=parseInt(d&&d.nextBuilding,10); return (isFinite(n)&&n>=1)?n:0; }catch(e){ return 0; } }
+function saveProgress(){ try{ window.localStorage.setItem(SAVE_KEY, JSON.stringify({nextBuilding:buildingNumber, bulletsToKill:bulletsForBuilding(buildingNumber)})); }catch(e){} }
+function refreshStartScreen(){ var saved=loadSave(); var bs=document.getElementById('btnStart'), br=document.getElementById('btnRestartStart');
+  if(saved>1){ buildingNumber=saved; if(bs) bs.textContent='CONTINUE: BUILDING '+saved; if(br) br.classList.remove('hidden'); }
+  else { if(bs) bs.textContent='PLAY NOW'; if(br) br.classList.add('hidden'); }
+  updateBuildingInfo(); }
 function bulletsForBuilding(n){ return n+2; }
 function shotsForBuilding(n){ return bulletsForBuilding(n); } /* legacy alias */
 function banditHp(){ /* Exactly bulletsNeeded x BULLET_DMG, same for every
@@ -1084,6 +1104,7 @@ function newGame(){
   updateRoomBanner(true);
   updateHUD();
   updateBuildingInfo();
+  saveProgress(); /* a run starting at this building is the current save point */
 }
 function updateRoomBanner(force){
   if(!player||!rooms.length) return; var r=roomAt(player.x,player.y); var idx=r?r.idx:currentRoomIdx; if(!force && idx===currentRoomIdx) return; if(r) currentRoomIdx=r.idx;
@@ -1326,6 +1347,7 @@ function killEnemy(e,byMelee){ if(lockedEnemy===e) lockedEnemy=null; if(e.markEl
 function endGame(won){ state=won?'won':'lost'; setPlayingCursor(); mouse.down=false; burstRemaining=0; lockedEnemy=null; hideAllSticks(); sfx(won?'win':'hurt');
   var clearedBuilding=buildingNumber;
   if(won){ buildingNumber=clearedBuilding+1; } else { buildingNumber=1; } /* win: advance one building (bullets to kill +1). Lose all lives: campaign resets to building 1. */
+  saveProgress(); /* auto-save the moment the run ends: next building on a win, building 1 on a loss */
   $('endTitle').textContent=won?('BUILDING '+clearedBuilding+' CLEARED'):'YOU WENT DOWN';
   $('endSub').textContent=won?'THE AD LIED. YOU DID IT ANYWAY.':'THE BANDITS KEEP THE BUILDING';
   var eb=$('endBuildingInfo'); if(eb) eb.textContent=won?('Next up: Building '+buildingNumber+' \u00B7 bandits take '+bulletsForBuilding(buildingNumber)+' bullets to kill (any gun) \u00B7 melee still 1 hit \u00B7 you still go down in 5 hits'):('Campaign reset: back to Building 1 \u00B7 bandits take 3 bullets to kill');
@@ -1748,6 +1770,8 @@ $('btnSwap').addEventListener('click',function(){ if(state==='playing') swapWeap
 
 /* ============ Buttons ============ */
 $('btnStart').addEventListener('click',function(){ audio(); tryLandscapeFullscreen(); $('startScreen').classList.add('hidden'); newGame(); checkRotate(); });
+var btnRestartStart=$('btnRestartStart'); if(btnRestartStart) btnRestartStart.addEventListener('click',function(){ audio(); tryLandscapeFullscreen(); buildingNumber=1; saveProgress(); $('startScreen').classList.add('hidden'); newGame(); checkRotate(); });
+refreshStartScreen(); /* on load: offer CONTINUE at the saved building (plus RESTART) when a save past building 1 exists */
 $('btnAgain').addEventListener('click',function(){ audio(); tryLandscapeFullscreen(); $('endScreen').classList.add('hidden'); newGame(); checkRotate(); });
 $('btnPause').addEventListener('click',function(){ audio(); togglePause(); });
 $('btnResume').addEventListener('click',function(){ audio(); resumeGame(); });
